@@ -10,6 +10,8 @@ public class HandGestureMonitor : MonoBehaviour
     [SerializeField] private HandGestureDetector detector;
     [SerializeField, Tooltip("可留空；有指定時會顯示觸手攻擊狀態")]
     private ShadowAttackController attack;
+    [SerializeField, Tooltip("可留空；有指定時會顯示擦除進度")]
+    private NameEraseController erase;
 
     [Header("Cursors")]
     [SerializeField] private Transform leftCursor;
@@ -69,6 +71,8 @@ public class HandGestureMonitor : MonoBehaviour
         string text = Describe("左手", detector.Left) + "\n" + Describe("右手", detector.Right);
         if (attack != null)
             text += "\n觸手　" + DescribeAttack();
+        if (erase != null)
+            text += "\n擦除　" + (erase.IsComplete ? "完成" : $"{erase.Progress:P0}（到 {erase.RequiredRatio:P0} 完成）");
         var content = new GUIContent(text);
         Vector2 size = style.CalcSize(content);
         GUI.Box(new Rect(12f, 12f, size.x, size.y), content, style);

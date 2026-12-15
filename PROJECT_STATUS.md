@@ -189,7 +189,8 @@ ShadowDust_Package/
 | 手勢測試顯示 | ✅ | `HandGestureMonitor`，只供測試 |
 | 觸手攻擊與 Space 掙脫 | ✅ | `ShadowAttackController`、`ShadowTentacle`（已實測） |
 | 硬體接口 | 🟡 | `HardwareBridge`，目前只輸出 Log，尚未接硬體 |
-| 擦除、書寫、霧氣、過關 | ❌ | 依序開發中 |
+| 手掌擦除「頓」 | ✅ | `NameEraseController`、`04. Shaders/ErasableText.shader`（已實測）。文字為圖片，放在 `03. Meterials/Identity/Textures` |
+| 書寫、霧氣、過關 | ❌ | 依序開發中 |
 
 ### E. 其他功能
 

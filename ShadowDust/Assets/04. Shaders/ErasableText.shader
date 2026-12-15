@@ -1,0 +1,54 @@
+// 壁畫上的文字：顏色由 _Color 決定，形狀取自貼圖的 alpha。
+// _MaskTex 為擦除遮罩（1 = 已擦掉），由 NameEraseController 在執行時更新；沒有指定時完整顯示。
+Shader "ShadowDust/Erasable Text"
+{
+    Properties
+    {
+        _MainTex ("Text (Alpha)", 2D) = "white" {}
+        _Color ("Color", Color) = (0.1, 0.04, 0.02, 1)
+        _MaskTex ("Erase Mask", 2D) = "black" {}
+        _Visibility ("Visibility", Range(0, 1)) = 1
+    }
+
+    SubShader
+    {
+        Tags { "Queue" = "Transparent" "RenderType" = "Transparent" "IgnoreProjector" = "True" }
+        Blend SrcAlpha OneMinusSrcAlpha
+        ZWrite Off
+
+        Pass
+        {
+            CGPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #include "UnityCG.cginc"
+
+            sampler2D _MainTex;
+            sampler2D _MaskTex;
+            fixed4 _Color;
+            fixed _Visibility;
+
+            struct v2f
+            {
+                float4 position : SV_POSITION;
+                float2 uv : TEXCOORD0;
+            };
+
+            v2f vert(appdata_base v)
+            {
+                v2f o;
+                o.position = UnityObjectToClipPos(v.vertex);
+                o.uv = v.texcoord;
+                return o;
+            }
+
+            fixed4 frag(v2f i) : SV_Target
+            {
+                fixed4 color = _Color;
+                color.a *= tex2D(_MainTex, i.uv).a * (1 - tex2D(_MaskTex, i.uv).r) * _Visibility;
+                return color;
+            }
+            ENDCG
+        }
+    }
+}
