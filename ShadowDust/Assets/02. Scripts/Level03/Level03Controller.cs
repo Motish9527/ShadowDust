@@ -31,6 +31,10 @@ public class Level03Controller : MonoBehaviour
     [SerializeField] private StrokeWritingController writing;
     [SerializeField] private LevelCompletion completion;
 
+    [Header("Fog")]
+    [SerializeField, Range(0f, 0.95f), Tooltip("霧氣濃度降到多少以下，就算玩家已經看見牆上的內容；不需要完全吹散")]
+    private float visibleDensity = 0.6f;
+
     [Header("Timing")]
     [SerializeField, Min(0f), Tooltip("看到壁畫後，幾秒才開始流出黑液")]
     private float corruptionDelay = 1.5f;
@@ -39,6 +43,8 @@ public class Level03Controller : MonoBehaviour
     private bool attacksStarted;
 
     public Level03State State { get; private set; } = Level03State.Fogged;
+
+    private bool IsWallVisible => fog.Density <= visibleDensity;
 
     private void Start()
     {
@@ -65,7 +71,7 @@ public class Level03Controller : MonoBehaviour
         switch (State)
         {
             case Level03State.Fogged:
-                if (fog.Density <= 0f)
+                if (IsWallVisible)
                     ChangeState(Level03State.MuralRevealed);
                 break;
 
@@ -80,7 +86,7 @@ public class Level03Controller : MonoBehaviour
                 break;
 
             case Level03State.QuestionHidden:
-                if (fog.Density <= 0f)
+                if (IsWallVisible)
                 {
                     erase.BeginErasing();
                     ChangeState(Level03State.Erasing);

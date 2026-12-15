@@ -75,6 +75,7 @@ public class ShadowAttackController : MonoBehaviour
         if (State != AttackState.Holding)
             return;
 
+        tentacle.Break();
         EndAttack();
         hardware.EscapeSuccess();
     }

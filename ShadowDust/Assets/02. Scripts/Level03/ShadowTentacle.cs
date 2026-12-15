@@ -20,8 +20,13 @@ public class ShadowTentacle : MonoBehaviour
     private const int BodyPoints = 32;
     private const int CoilPoints = 24;
 
+    private static readonly int PulseId = Shader.PropertyToID("_Pulse");
+    private static readonly int RippleId = Shader.PropertyToID("_Ripple");
+
     [SerializeField, Tooltip("觸手根部的黑影；可留空")]
-    private Transform puddle;
+    private Renderer puddle;
+    [SerializeField, Tooltip("預警冒泡與掙脫時噴出的碎滴；可留空")]
+    private ParticleSystem droplets;
 
     [Header("Motion")]
     [SerializeField, Min(0.01f), Tooltip("從地板伸到手影要幾秒")]
@@ -43,10 +48,22 @@ public class ShadowTentacle : MonoBehaviour
     [SerializeField, Min(0f), Tooltip("左右擺動的速度")]
     private float swaySpeed = 4f;
     [SerializeField, Min(0f), Tooltip("根部黑影的直徑")]
-    private float puddleSize = 1.8f;
+    private float puddleSize = 2.4f;
+
+    [Header("Liquid")]
+    [SerializeField, Min(0f), Tooltip("抓住時收緊的幅度（半徑的比例）")]
+    private float squeezeAmount = 0.12f;
+    [SerializeField, Min(0f), Tooltip("抓住時每秒收緊幾次")]
+    private float squeezeRate = 1.5f;
+    [SerializeField, Min(0f), Tooltip("預警時每秒冒出幾顆碎滴")]
+    private float bubbleRate = 28f;
+    [SerializeField, Min(0), Tooltip("掙脫時噴出幾顆碎滴")]
+    private int breakDroplets = 45;
 
     private readonly Vector3[] points = new Vector3[BodyPoints + CoilPoints];
     private LineRenderer line;
+    private MaterialPropertyBlock properties;
+    private float pendingBubbles;
     private Vector3 basePosition;
     private Vector3 target;
     private float emergeDuration;
@@ -65,6 +82,7 @@ public class ShadowTentacle : MonoBehaviour
     {
         line = GetComponent<LineRenderer>();
         line.useWorldSpace = true;
+        properties = new MaterialPropertyBlock();
         Redraw();
     }
 
@@ -91,6 +109,23 @@ public class ShadowTentacle : MonoBehaviour
             State = TentacleState.Retracting;
     }
 
+    /// <summary>被掙斷：噴出碎滴後縮回。</summary>
+    public void Break()
+    {
+        if (droplets != null)
+        {
+            // 從纏繞處往下，離手影越近噴得越多
+            for (int i = 0; i < breakDroplets; i++)
+            {
+                int index = Mathf.FloorToInt(Mathf.Lerp(line.positionCount - 1, BodyPoints / 2, Random.value * Random.value));
+                Vector2 spray = Random.insideUnitCircle * 3.5f;
+                EmitDroplet(points[index], new Vector3(spray.x, spray.y + 1.5f, 0f), Random.Range(0.06f, 0.2f));
+            }
+        }
+
+        Retract();
+    }
+
     /// <summary>更新目標位置，讓觸手跟著手影移動。</summary>
     public void Follow(Vector3 targetPosition)
     {
@@ -110,6 +145,7 @@ public class ShadowTentacle : MonoBehaviour
         {
             case TentacleState.Emerging:
                 reach = Mathf.MoveTowards(reach, emergeReach, emergeReach * deltaTime / emergeDuration);
+                EmitBubbles(deltaTime);
                 break;
             case TentacleState.Extending:
                 reach = Mathf.MoveTowards(reach, 1f, deltaTime / extendDuration);
@@ -130,6 +166,38 @@ public class ShadowTentacle : MonoBehaviour
         Redraw();
     }
 
+    private void EmitBubbles(float deltaTime)
+    {
+        if (droplets == null)
+            return;
+
+        for (pendingBubbles += bubbleRate * deltaTime; pendingBubbles >= 1f; pendingBubbles -= 1f)
+        {
+            Vector2 offset = Random.insideUnitCircle * puddleSize * 0.3f;
+            Vector3 position = basePosition + new Vector3(offset.x, 0f, offset.y * 0.5f);
+            var velocity = new Vector3(Random.Range(-0.5f, 0.5f), Random.Range(1.2f, 3.2f), 0f);
+            EmitDroplet(position, velocity, Random.Range(0.06f, 0.16f));
+        }
+    }
+
+    private void EmitDroplet(Vector3 position, Vector3 velocity, float size)
+    {
+        var droplet = new ParticleSystem.EmitParams
+        {
+            position = position,
+            velocity = velocity,
+            startSize = size
+        };
+        droplets.Emit(droplet, 1);
+    }
+
+    private void SetLiquid(Renderer target, int property, float value)
+    {
+        target.GetPropertyBlock(properties);
+        properties.SetFloat(property, value);
+        target.SetPropertyBlock(properties);
+    }
+
     private void Redraw()
     {
         bool isVisible = State != TentacleState.Hidden;
@@ -141,7 +209,10 @@ public class ShadowTentacle : MonoBehaviour
             return;
 
         // 從目標右側由下往上接近，才能順著方向纏繞
-        Vector3 end = target + Vector3.right * coilRadius;
+        // 抓住後一下一下地收緊：快速縮小，再慢慢鬆開
+        float squeeze = Mathf.Pow(1f - Mathf.Repeat(time * squeezeRate, 1f), 2f) * squeezeAmount * coil;
+        float gripRadius = coilRadius * (1f - squeeze);
+        Vector3 end = target + Vector3.right * gripRadius;
         float height = Mathf.Max(1f, end.y - basePosition.y);
         Vector3 control1 = basePosition + Vector3.up * height * 0.5f;
         Vector3 control2 = end + Vector3.down * height * 0.4f;
@@ -159,18 +230,20 @@ public class ShadowTentacle : MonoBehaviour
         {
             float progress = coil * (i + 1) / CoilPoints;
             float angle = progress * coilTurns * Mathf.PI * 2f;
-            float radius = coilRadius * (1f - 0.35f * progress);
+            float radius = gripRadius * (1f - 0.35f * progress);
             points[BodyPoints + i] = target + new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f) * radius;
         }
 
         line.positionCount = coil > 0f ? points.Length : BodyPoints;
         line.SetPositions(points);
+        SetLiquid(line, PulseId, coil);
 
         if (puddle != null)
         {
             float size = puddleSize * Mathf.Clamp01(reach / Mathf.Max(0.01f, emergeReach));
-            puddle.position = basePosition;
-            puddle.localScale = new Vector3(size, puddle.localScale.y, size * 0.6f);
+            puddle.transform.position = basePosition;
+            puddle.transform.localScale = new Vector3(size, size * 0.6f, 1f);
+            SetLiquid(puddle, RippleId, State == TentacleState.Emerging ? 1f : 0.25f);
         }
     }
 

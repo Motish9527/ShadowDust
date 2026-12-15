@@ -12,8 +12,10 @@ public class CorruptionController : MonoBehaviour
 
     [SerializeField, Tooltip("每條黑液一個 LineRenderer，從物件所在位置往下流")]
     private LineRenderer[] drips = new LineRenderer[0];
-    [SerializeField, Tooltip("地板上的黑影")]
+    [SerializeField, Tooltip("地板上的黑影（Quad）")]
     private Transform pool;
+    [SerializeField, Tooltip("壁畫下緣滲出黑液的地方（Quad）；可留空")]
+    private Transform seep;
 
     [Header("Timing")]
     [SerializeField, Min(0.01f), Tooltip("最慢的一條流到地板要幾秒")]
@@ -32,6 +34,7 @@ public class CorruptionController : MonoBehaviour
     private readonly Vector3[] points = new Vector3[PointsPerDrip];
     private Phase phase = Phase.Hidden;
     private Vector3 poolScale;
+    private Vector3 seepScale;
     private float[] dripWidths;
     private float flow;   // 0～1，流下的進度
     private float spread; // 0～1，地板黑影擴散的進度
@@ -62,6 +65,8 @@ public class CorruptionController : MonoBehaviour
     private void Initialize()
     {
         poolScale = pool.localScale;
+        if (seep != null)
+            seepScale = seep.localScale;
         dripWidths = new float[drips.Length];
         for (int i = 0; i < drips.Length; i++)
             dripWidths[i] = drips[i].widthMultiplier;
@@ -106,8 +111,15 @@ public class CorruptionController : MonoBehaviour
             DrawDrip(i);
 
         pool.gameObject.SetActive(phase != Phase.Hidden && spread > 0f);
-        float size = Mathf.SmoothStep(0f, 1f, spread) * amount;
-        pool.localScale = new Vector3(poolScale.x * size, poolScale.y, poolScale.z * size);
+        pool.localScale = poolScale * (Mathf.SmoothStep(0f, 1f, spread) * amount);
+
+        if (seep != null)
+        {
+            // 比黑液早一點滲出來，先往兩側擴散再變厚
+            float soak = Mathf.Clamp01(flow * 2.5f);
+            seep.gameObject.SetActive(phase != Phase.Hidden && soak > 0f);
+            seep.localScale = new Vector3(seepScale.x * Mathf.Sqrt(soak), seepScale.y * soak * amount, seepScale.z);
+        }
     }
 
     private void DrawDrip(int index)

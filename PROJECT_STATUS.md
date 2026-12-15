@@ -192,7 +192,8 @@ ShadowDust_Package/
 | 手掌擦除「頓」 | ✅ | `NameEraseController`、`04. Shaders/ErasableText.shader`（已實測）。文字為圖片，放在 `03. Meterials/Identity/Textures` |
 | 食指書寫「門」 | ✅ | `StrokeWritingController`、`StrokeCheckpoint`（已實測）。筆畫在 `WhoAreYou/Name_4_Correct`，移動 `Point` 可修改形狀 |
 | 霧氣循環 | ✅ | `FogController`、`04. Shaders/WallFog.shader`（已實測）。目前用 F 鍵，外部吹氣輸入呼叫 `SetExternalBlow()` |
-| 黑液 | 🟡 | `CorruptionController`，機制完成，質感待加強 |
+| 黑液與觸手質感 | ✅ | `CorruptionController`、`BlackLiquidLine.shader`、`BlackLiquidPool.shader`（已實測） |
+| 結局演出 | ❌ | 黑影化煙、名字發光，暫緩 |
 | 完整流程與過關 | ✅ | `Level03Controller`、`LevelCompletion`，過關後進入 Ending（已實測）。壁畫為暫代圖 |
 
 ### E. 其他功能
