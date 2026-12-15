@@ -16,6 +16,8 @@ public class HandGestureMonitor : MonoBehaviour
     private StrokeWritingController writing;
     [SerializeField, Tooltip("可留空；有指定時會顯示霧氣狀態")]
     private FogController fog;
+    [SerializeField, Tooltip("可留空；有指定時會顯示目前階段")]
+    private Level03Controller level;
 
     [Header("Cursors")]
     [SerializeField] private Transform leftCursor;
@@ -81,6 +83,8 @@ public class HandGestureMonitor : MonoBehaviour
             text += "\n書寫　" + DescribeWriting();
         if (fog != null)
             text += "\n霧氣　" + DescribeFog();
+        if (level != null)
+            text = "階段　" + DescribeLevel() + "\n" + text;
         var content = new GUIContent(text);
         Vector2 size = style.CalcSize(content);
         GUI.Box(new Rect(12f, 12f, size.x, size.y), content, style);
@@ -94,6 +98,19 @@ public class HandGestureMonitor : MonoBehaviour
         return $"{label}　{(hand.IsRestrained ? "被抓住！" : "")}{DescribeGesture(hand.Gesture)}　伸直程度：" +
                $"食指 {hand.GetStraightness(0):F2}　中指 {hand.GetStraightness(1):F2}　" +
                $"無名指 {hand.GetStraightness(2):F2}　小指 {hand.GetStraightness(3):F2}";
+    }
+
+    private string DescribeLevel()
+    {
+        switch (level.State)
+        {
+            case Level03State.Fogged: return "吹散霧氣";
+            case Level03State.MuralRevealed: return "看到壁畫，等霧氣恢復";
+            case Level03State.QuestionHidden: return "再次吹散霧氣";
+            case Level03State.Erasing: return "用手掌擦掉「頓」";
+            case Level03State.Writing: return "用食指寫「門」";
+            default: return "過關";
+        }
     }
 
     private string DescribeFog()

@@ -69,7 +69,7 @@ ShadowDust_Package/
 | `01. Scenes/00. MainMenu` | 啟用（第一個載入） | 4 個 Cube、相機、燈光、`GameManager` 物件，無 UI |
 | `01. Scenes/Level001` | 啟用 | 拼圖關卡 |
 | `01. Scenes/Level002` | 啟用 | 雙手運送小鳥的迷宮關卡 |
-| `01. Scenes/Level003` | 啟用 | 身分辨識關卡（開發中） |
+| `01. Scenes/Level003` | 啟用 | 身分辨識關卡 |
 | `01. Scenes/Ending` | 啟用 | 只有相機與燈光 |
 | `Scenes/Level01` | 不在清單 | 舊版測試場景 |
 
@@ -192,7 +192,8 @@ ShadowDust_Package/
 | 手掌擦除「頓」 | ✅ | `NameEraseController`、`04. Shaders/ErasableText.shader`（已實測）。文字為圖片，放在 `03. Meterials/Identity/Textures` |
 | 食指書寫「門」 | ✅ | `StrokeWritingController`、`StrokeCheckpoint`（已實測）。筆畫在 `WhoAreYou/Name_4_Correct`，移動 `Point` 可修改形狀 |
 | 霧氣循環 | ✅ | `FogController`、`04. Shaders/WallFog.shader`（已實測）。目前用 F 鍵，外部吹氣輸入呼叫 `SetExternalBlow()` |
-| 完整流程與過關 | ❌ | 開發中 |
+| 黑液 | 🟡 | `CorruptionController`，機制完成，質感待加強 |
+| 完整流程與過關 | ✅ | `Level03Controller`、`LevelCompletion`，過關後進入 Ending（已實測）。壁畫為暫代圖 |
 
 ### E. 其他功能
 
@@ -233,8 +234,8 @@ ShadowDust_Package/
 - 原因二：吸附後若手仍捏著，互動器會在下一幀把拼圖拉走。現在會自動放手，並且要張開手再捏合才能抓下一個。
 - 原因三：`Puzzle02`、`Puzzle03` 缺少 `PuzzleCube`。已補上元件、Rigidbody 與 Slot 外觀。
 
-**問題 3：Level003 之後沒有關卡推進**
-- Level001、Level002 過關後會進入下一關（已實測）。Level003 沒有過關程式，會停在 Level003。
+**問題 3：關卡推進**（已完成）
+- 三個關卡過關後都會進入下一個場景，Level003 之後進入 Ending。Ending 目前是空場景。
 
 **問題 4：主選單無法開始遊戲**
 - 場景中沒有 UI，也沒有其他輸入會呼叫 `StartGame()`。

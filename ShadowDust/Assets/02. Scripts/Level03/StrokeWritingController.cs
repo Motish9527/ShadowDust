@@ -82,7 +82,7 @@ public class StrokeWritingController : MonoBehaviour
     {
         foreach (Transform stroke in strokes)
         {
-            if (stroke == null || stroke.GetComponentsInChildren<StrokeCheckpoint>().Length < 2)
+            if (stroke == null || stroke.GetComponentsInChildren<StrokeCheckpoint>(true).Length < 2)
                 return false;
         }
         return strokes.Length > 0;
@@ -218,7 +218,7 @@ public class StrokeWritingController : MonoBehaviour
     /// <summary>準備下一畫：讀取路徑、顯示引導線，並建立新的墨跡。</summary>
     private void PrepareStroke()
     {
-        strokes[CompletedStrokes].GetComponentsInChildren(checkpoints);
+        strokes[CompletedStrokes].GetComponentsInChildren(true, checkpoints);
         hintTime = 0f;
 
         guideLine.enabled = true;
