@@ -50,13 +50,12 @@ ShadowDust_Package/
 ├── tools/                   打包腳本（Mac 用）
 └── ShadowDust/Assets/
     ├── 01. Scenes/          正式流程場景
-    ├── 02. Scripts/         遊戲流程與 Level001 程式
+    ├── 02. Scripts/         遊戲流程與各關卡程式；Common/ 為 F1/F2 換場景、命令列截圖
     ├── 03. Meterials/       只有 Walls.mat（資料夾名稱拼錯）
     ├── 04. Shaders/         空資料夾
     ├── 05. Prefabs/         空資料夾
     ├── ShadowCubes/         手影模組（原型，正式關卡沿用）
     ├── DustBox/             吹灰塵模組（原型，尚未接入關卡）
-    ├── Common/Scripts/      F1/F2 換場景、命令列截圖
     ├── Editor/              首次開啟專案時打開 ShadowCubes
     └── Scenes/              原型與測試場景
 ```
@@ -70,7 +69,7 @@ ShadowDust_Package/
 | `01. Scenes/00. MainMenu` | 啟用（第一個載入） | 4 個 Cube、相機、燈光、`GameManager` 物件，無 UI |
 | `01. Scenes/Level001` | 啟用 | 拼圖關卡 |
 | `01. Scenes/Level002` | 啟用 | 雙手運送小鳥的迷宮關卡 |
-| `01. Scenes/Level003` | 啟用 | 測試場景，沒有關卡玩法 |
+| `01. Scenes/Level003` | 啟用 | 身分辨識關卡（開發中） |
 | `01. Scenes/Ending` | 啟用 | 只有相機與燈光 |
 | `Scenes/Level01` | 不在清單 | 舊版測試場景 |
 
@@ -181,7 +180,14 @@ ShadowDust_Package/
 
 舊的測試物件收在 `99. Prototype (disabled)`，沒有刪除。
 
-**Level003** 仍是 ShadowCubes 原型加上捏合互動的測試場景，沒有專屬玩法，需要先補上設計。
+**Level003：WHO ARE YOU？**（開發中，腳本在 `02. Scripts/Level03/`）
+
+| 功能 | 狀態 | 依據 |
+|---|---|---|
+| 場景分組 | ✅ | 與 Level002 相同，舊測試物件收在 `99. Prototype (disabled)` |
+| 左右手獨立的手勢、掌心與指尖投影 | ✅ | `HandGestureDetector`（已實測） |
+| 手勢測試顯示 | ✅ | `HandGestureMonitor`，只供測試 |
+| 觸手攻擊、擦除、書寫、霧氣、過關 | ❌ | 依序開發中 |
 
 ### E. 其他功能
 
@@ -235,9 +241,8 @@ ShadowDust_Package/
 - MCP 回報為 Built-in，`manifest.json` 沒有 URP 套件，Graphics 與所有 Quality 等級也沒有指定管線資產。
 - 若要改用 URP，需轉換 19 個材質，並重新確認聚光燈陰影的效果。
 
-**問題 6：Level003 會持續掉落方塊**
-- `ShadowCubeSpawner` 元件仍是啟用，每秒掉一顆，最多 150 顆。
-- Level001、Level002 的這個元件已停用，不會掉落。
+**問題 6：Level003 會持續掉落方塊**（已修正）
+- 三個關卡的 `ShadowCubeSpawner` 都已停用。
 
 **問題 7：手影碰撞體可能推開尚未吸附的拼圖**（已修正，已實測）
 - 影子碰撞體的 Z 範圍（-4 到 0.5）涵蓋拼圖，原本可能在抓取前先把拼圖推走。三個拼圖的 Rigidbody 已勾選 Is Kinematic，不再受力。
