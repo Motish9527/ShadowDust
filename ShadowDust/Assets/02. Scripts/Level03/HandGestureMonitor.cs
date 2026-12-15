@@ -12,6 +12,8 @@ public class HandGestureMonitor : MonoBehaviour
     private ShadowAttackController attack;
     [SerializeField, Tooltip("可留空；有指定時會顯示擦除進度")]
     private NameEraseController erase;
+    [SerializeField, Tooltip("可留空；有指定時會顯示書寫進度")]
+    private StrokeWritingController writing;
 
     [Header("Cursors")]
     [SerializeField] private Transform leftCursor;
@@ -73,6 +75,8 @@ public class HandGestureMonitor : MonoBehaviour
             text += "\n觸手　" + DescribeAttack();
         if (erase != null)
             text += "\n擦除　" + (erase.IsComplete ? "完成" : $"{erase.Progress:P0}（到 {erase.RequiredRatio:P0} 完成）");
+        if (writing != null)
+            text += "\n書寫　" + DescribeWriting();
         var content = new GUIContent(text);
         Vector2 size = style.CalcSize(content);
         GUI.Box(new Rect(12f, 12f, size.x, size.y), content, style);
@@ -86,6 +90,13 @@ public class HandGestureMonitor : MonoBehaviour
         return $"{label}　{(hand.IsRestrained ? "被抓住！" : "")}{DescribeGesture(hand.Gesture)}　伸直程度：" +
                $"食指 {hand.GetStraightness(0):F2}　中指 {hand.GetStraightness(1):F2}　" +
                $"無名指 {hand.GetStraightness(2):F2}　小指 {hand.GetStraightness(3):F2}";
+    }
+
+    private string DescribeWriting()
+    {
+        if (writing.IsComplete) return "完成";
+        if (!writing.IsWriting) return "還沒開始";
+        return $"第 {writing.CompletedStrokes + 1} / {writing.StrokeCount} 畫　{(writing.IsPenDown ? "書寫中" : "從起點下筆")}";
     }
 
     private string DescribeAttack()
