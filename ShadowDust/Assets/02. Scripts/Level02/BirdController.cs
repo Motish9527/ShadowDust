@@ -43,7 +43,7 @@ public class BirdController : MonoBehaviour
     private float trackingLossGracePeriod = 0.5f;
 
     [Header("Recovery")]
-    [SerializeField, Tooltip("開始時與失敗後小鳥所在的位置")]
+    [SerializeField, Tooltip("開始時小鳥所在的位置；啟動印記後，失敗會改回到最近的印記")]
     private Transform respawnPoint;
     [SerializeField, Min(0.01f), Tooltip("失敗後飛回復原點要幾秒")]
     private float returnDuration = 0.6f;
@@ -57,6 +57,9 @@ public class BirdController : MonoBehaviour
 
     public BirdState State { get; private set; } = BirdState.Idle;
     public float GrabDistance => grabDistance;
+
+    /// <summary>小鳥正被雙手捧著，包含暫時不穩的時候。</summary>
+    public bool IsHeld => State == BirdState.Carried || State == BirdState.Unstable;
 
     /// <summary>不穩定狀態的原因；其他狀態下為 None。</summary>
     public HoldProblem Problem { get; private set; }
@@ -87,6 +90,12 @@ public class BirdController : MonoBehaviour
         MoveTo(respawnPoint.position);
     }
 
+    /// <summary>更換失敗後的復原點。</summary>
+    public void SetRespawnPoint(Transform point)
+    {
+        respawnPoint = point;
+    }
+
     private void Update()
     {
         Step(Time.deltaTime);
@@ -113,7 +122,7 @@ public class BirdController : MonoBehaviour
                 break;
         }
 
-        if (State != BirdState.Carried && State != BirdState.Unstable)
+        if (!IsHeld)
             return;
 
         if (!hands.BothAvailable)

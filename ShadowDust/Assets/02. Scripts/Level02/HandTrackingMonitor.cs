@@ -16,6 +16,8 @@ public class HandTrackingMonitor : MonoBehaviour
     private ShadowHandReceiver rawHands;
     [SerializeField, Tooltip("可留空；有指定時會顯示小鳥狀態")]
     private BirdController bird;
+    [SerializeField, Tooltip("可留空；有指定時會顯示印記進度")]
+    private Level02Controller level;
 
     [Header("Measurement")]
     [SerializeField] private KeyCode startKey = KeyCode.T;
@@ -180,6 +182,9 @@ public class HandTrackingMonitor : MonoBehaviour
         if (bird != null)
             text += $"小鳥 {DescribeBird()}　" +
                     $"雙手{(interactor.CanGrab ? "已靠攏" : "未靠攏")}　離小鳥 {bird.DistanceToHands:F1}（{bird.GrabDistance:F1} 以內可捧起）\n";
+
+        if (level != null)
+            text += $"印記 {level.ActivatedCount} / {level.CheckpointCount}\n";
 
         switch (phase)
         {

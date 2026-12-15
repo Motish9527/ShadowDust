@@ -11,7 +11,7 @@
 
 1. **Level001 已可完整遊玩：** 抓取、吸附、過關，然後自動進入 Level002（使用者已於 2026-12-15 實測）。
 2. **主選單沒有開始按鈕**，只能直接播放 Level001。
-3. **Level002 開發中：** 已可用雙手捧起小鳥、穿越迷宮，碰牆或捧不穩會回到起點（已實測）。還沒有印記、石門與過關。
+3. **Level002 開發中：** 已可用雙手捧起小鳥、穿越迷宮，依序啟動印記打開石門，失敗會回到最近的印記（已實測）。還沒有終點與過關。
 4. **Level003 仍是測試場景**，沒有自己的玩法。
 
 另外，專案目前使用 **Built-in 渲染管線，不是 URP**，這會影響 Shader 的開發方式，需要先決定。
@@ -172,7 +172,8 @@ ShadowDust_Package/
 | 捧起、平滑跟隨、平衡、失敗復原 | ✅ | `BirdController`：`Idle`、`Carried`、`Unstable`、`Failed` |
 | 迷宮碰撞 | ✅ | `BirdController.MoveUntilWall()` 檢查整段移動路徑。牆壁使用 `BoxCollider2D`，放在 `MazeWalls` |
 | 追蹤品質測試（T 鍵） | ✅ | `HandTrackingMonitor`，只供測試 |
-| 印記、石門、終點與過關 | ❌ | 尚未開發 |
+| 印記、石門與 Checkpoint | ✅ | `BirdCheckpoint`、`GateController`，順序由 `Level02 Manager` 的 `Level02Controller` 管理，數量可在 Inspector 調整 |
+| 終點與過關 | ❌ | 尚未開發 |
 
 2026-12-15 使用者實測：遊戲可用率 99.5%；原始追蹤為雙手 94.7%、左右認錯 1.6%、只看到一手 3.7%。
 
@@ -279,6 +280,7 @@ MediaPipeBridgeProcess ──→ PythonBridge/shadow_bridge.py ──→ bridge.
 MediaPipeHandRig       ──→ MediaPipeHandSource
 DualHandShadowInteractor ──→ MediaPipeHandSource、Spot Light、ShadowProjection、OneEuroFilter
 BirdController           ──→ DualHandShadowInteractor、BirdSpawnPoint、迷宮的 Collider2D
+Level02Controller        ──→ BirdController、BirdCheckpoint ──→ GateController
 
 ShadowHandProjector    ──→ MediaPipeHandRig、Spot Light、ShadowHand3D、ShadowHandReceiver
 ShadowHand3D           ──→ ShadowHandReceiver
@@ -304,7 +306,7 @@ DustHud ──→ DustField ──→ MicBlowDetector
 | 3 | 製作最簡單的主選單與結局畫面 | 不用右鍵選單就能走完整個流程 |
 | 4 | 決定使用 URP 或 Built-in | 決定寫入本文件，需要時完成材質轉換 |
 | 5 | 將手部系統做成 Prefab | 各場景共用同一份 |
-| 6 | 完成 Level002 的印記、石門與過關；設計並實作 Level003 | 兩關各有玩法與過關條件 |
+| 6 | 完成 Level002 的終點與過關；設計並實作 Level003 | 兩關各有玩法與過關條件 |
 | 7 | 自訂 Shader、筆刷殘影、音效 | 依美術方向決定 |
 
 第 4 項必須在製作 Shader 與 Render Texture 效果之前完成，否則可能需要重做。
