@@ -5,6 +5,7 @@ using UnityEngine.Events;
 /// 壁畫上的印記：小鳥被帶到這裡時啟動，打開指定的石門，並成為失敗後的復原點。
 /// 啟動順序由 Level02Controller 決定。
 /// </summary>
+[SelectionBase] // 在 Scene 點外觀時選到這個物件，移動時判定才會一起移動
 public class BirdCheckpoint : MonoBehaviour
 {
     [SerializeField, Min(0.01f), Tooltip("小鳥中心離印記多近才會啟動")]

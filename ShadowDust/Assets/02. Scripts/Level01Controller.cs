@@ -85,13 +85,15 @@ public class Level01Controller : MonoBehaviour
         }
 
         messageStyle.fontSize = Screen.height / 8;
-        Rect area = new Rect(0f, 0f, Screen.width, Screen.height);
-        float shadow = Screen.height / 200f;
-
-        // 牆面很亮，先畫一層深色陰影讓文字看得清楚
-        messageStyle.normal.textColor = Color.black;
-        GUI.Label(new Rect(shadow, shadow, area.width, area.height), completeMessage, messageStyle);
         messageStyle.normal.textColor = Color.white;
+
+        // 牆面很亮，用一條半透明深色底襯托文字（文字只畫一次，避免看起來疊兩層）
+        float height = Screen.height / 4f;
+        Rect area = new Rect(0f, (Screen.height - height) * 0.5f, Screen.width, height);
+        Color previousColor = GUI.color;
+        GUI.color = new Color(0f, 0f, 0f, 0.6f);
+        GUI.DrawTexture(area, Texture2D.whiteTexture);
+        GUI.color = previousColor;
         GUI.Label(area, completeMessage, messageStyle);
     }
 }

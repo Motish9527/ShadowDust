@@ -2,7 +2,7 @@
 
 - 盤點日期：2026-12-15
 - Unity 版本：6000.6.0f1
-- 最後更新：2026-12-15，加入 Level002 的小鳥運送與迷宮
+- 最後更新：2026-12-16，加入 Level002 的終點與過關
 - 盤點以 `624f57e` 為基準，之後的修改已同步更新在各節
 
 ## 摘要
@@ -11,7 +11,7 @@
 
 1. **Level001 已可完整遊玩：** 抓取、吸附、過關，然後自動進入 Level002（使用者已於 2026-12-15 實測）。
 2. **主選單沒有開始按鈕**，只能直接播放 Level001。
-3. **Level002 開發中：** 已可用雙手捧起小鳥、穿越迷宮，依序啟動印記打開石門，失敗會回到最近的印記（已實測）。還沒有終點與過關。
+3. **Level002 已可從頭玩到過關：** 用雙手捧起小鳥、穿越迷宮，依序啟動印記打開石門，到達終點後進入 Level003（已實測）。視覺回饋、動畫與音效尚未製作。
 4. **Level003 仍是測試場景**，沒有自己的玩法。
 
 另外，專案目前使用 **Built-in 渲染管線，不是 URP**，這會影響 Shader 的開發方式，需要先決定。
@@ -69,7 +69,7 @@ ShadowDust_Package/
 | `Scenes/DustBox` | 停用 | 吹灰塵原型 |
 | `01. Scenes/00. MainMenu` | 啟用（第一個載入） | 4 個 Cube、相機、燈光、`GameManager` 物件，無 UI |
 | `01. Scenes/Level001` | 啟用 | 拼圖關卡 |
-| `01. Scenes/Level002` | 啟用 | 雙手運送小鳥的迷宮關卡（開發中） |
+| `01. Scenes/Level002` | 啟用 | 雙手運送小鳥的迷宮關卡 |
 | `01. Scenes/Level003` | 啟用 | 測試場景，沒有關卡玩法 |
 | `01. Scenes/Ending` | 啟用 | 只有相機與燈光 |
 | `Scenes/Level01` | 不在清單 | 舊版測試場景 |
@@ -173,7 +173,9 @@ ShadowDust_Package/
 | 迷宮碰撞 | ✅ | `BirdController.MoveUntilWall()` 檢查整段移動路徑。牆壁使用 `BoxCollider2D`，放在 `MazeWalls` |
 | 追蹤品質測試（T 鍵） | ✅ | `HandTrackingMonitor`，只供測試 |
 | 印記、石門與 Checkpoint | ✅ | `BirdCheckpoint`、`GateController`，順序由 `Level02 Manager` 的 `Level02Controller` 管理，數量可在 Inspector 調整 |
-| 終點與過關 | ❌ | 尚未開發 |
+| 終點與過關 | ✅ | 印記全部啟動後到達 `Goal` 即過關。`LevelCompletion` 顯示「過關！」，3 秒後進入下一關 |
+
+印記順序不會隨位置自動改變。修改迷宮路線後，要在 `Level02Controller` 的 `Checkpoints` 清單依小鳥經過的順序排列；目前是 `Checkpoint02`、`Checkpoint01`。
 
 2026-12-15 使用者實測：遊戲可用率 99.5%；原始追蹤為雙手 94.7%、左右認錯 1.6%、只看到一手 3.7%。
 
@@ -220,8 +222,8 @@ ShadowDust_Package/
 - 原因二：吸附後若手仍捏著，互動器會在下一幀把拼圖拉走。現在會自動放手，並且要張開手再捏合才能抓下一個。
 - 原因三：`Puzzle02`、`Puzzle03` 缺少 `PuzzleCube`。已補上元件、Rigidbody 與 Slot 外觀。
 
-**問題 3：Level002 之後沒有關卡推進**
-- Level001 過關後會進入 Level002（已實測）。Level002、Level003 沒有過關程式，會停在 Level002。
+**問題 3：Level003 之後沒有關卡推進**
+- Level001、Level002 過關後會進入下一關（已實測）。Level003 沒有過關程式，會停在 Level003。
 
 **問題 4：主選單無法開始遊戲**
 - 場景中沒有 UI，也沒有其他輸入會呼叫 `StartGame()`。
@@ -245,7 +247,7 @@ ShadowDust_Package/
 
 **問題 9：直接從關卡啟動時沒有 GameManager 與 LevelManager**
 - `GameManager` 與 `LevelManager` 只存在於 MainMenu。直接播放 Level001 時，兩者的 `Instance` 都是空的。
-- `Level01Controller` 已處理兩者為空的情況。日後 Level002、Level003 的過關程式也要同樣處理。
+- `Level01Controller` 已處理兩者為空的情況。Level002 使用的 `LevelCompletion` 也已處理，日後 Level003 可以直接沿用。
 
 **問題 10：F1、F2 切換場景可能失效** 🎮
 - `SceneSwitcher` 會載入 `ShadowCubes` 和 `DustBox`，但兩者在場景清單中已停用。`README.md` 仍寫著可以使用。
@@ -281,6 +283,7 @@ MediaPipeHandRig       ──→ MediaPipeHandSource
 DualHandShadowInteractor ──→ MediaPipeHandSource、Spot Light、ShadowProjection、OneEuroFilter
 BirdController           ──→ DualHandShadowInteractor、BirdSpawnPoint、迷宮的 Collider2D
 Level02Controller        ──→ BirdController、BirdCheckpoint ──→ GateController
+Level02Controller        ──→ LevelCompletion ──→ GameManager、LevelManager
 
 ShadowHandProjector    ──→ MediaPipeHandRig、Spot Light、ShadowHand3D、ShadowHandReceiver
 ShadowHand3D           ──→ ShadowHandReceiver
@@ -306,7 +309,7 @@ DustHud ──→ DustField ──→ MicBlowDetector
 | 3 | 製作最簡單的主選單與結局畫面 | 不用右鍵選單就能走完整個流程 |
 | 4 | 決定使用 URP 或 Built-in | 決定寫入本文件，需要時完成材質轉換 |
 | 5 | 將手部系統做成 Prefab | 各場景共用同一份 |
-| 6 | 完成 Level002 的終點與過關；設計並實作 Level003 | 兩關各有玩法與過關條件 |
+| 6 | ✅ Level002 終點與過關已完成；設計並實作 Level003 | 兩關各有玩法與過關條件 |
 | 7 | 自訂 Shader、筆刷殘影、音效 | 依美術方向決定 |
 
 第 4 項必須在製作 Shader 與 Render Texture 效果之前完成，否則可能需要重做。

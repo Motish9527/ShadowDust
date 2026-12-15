@@ -5,7 +5,8 @@ public enum BirdState
     Idle,     // 停在原地，等玩家捧起
     Carried,  // 跟著雙手移動
     Unstable, // 快捧不住了，容錯時間內恢復就沒事
-    Failed    // 掉落，正在飛回復原點
+    Failed,   // 掉落，正在飛回復原點
+    Completed // 到達終點，不再受雙手控制
 }
 
 /// <summary>
@@ -48,10 +49,15 @@ public class BirdController : MonoBehaviour
     [SerializeField, Min(0.01f), Tooltip("失敗後飛回復原點要幾秒")]
     private float returnDuration = 0.6f;
 
+    [Header("Goal")]
+    [SerializeField, Min(0.01f), Tooltip("到達終點後，飛到定點的平滑時間")]
+    private float settleSmoothTime = 0.25f;
+
     private readonly RaycastHit2D[] wallHits = new RaycastHit2D[8];
     private Vector2 velocity;
     private float stateTime;
     private Vector2 failPosition;
+    private Vector2 goalPosition;
     private bool waitForHandsOpen; // 失敗後要先放開雙手，才能再次捧起
     private ContactFilter2D wallFilter;
 
@@ -96,6 +102,14 @@ public class BirdController : MonoBehaviour
         respawnPoint = point;
     }
 
+    /// <summary>到達終點：小鳥飛到定點停下，之後不再能被捧起或失敗。</summary>
+    public void Complete(Vector2 restPosition)
+    {
+        Problem = HoldProblem.None;
+        goalPosition = restPosition;
+        ChangeState(BirdState.Completed);
+    }
+
     private void Update()
     {
         Step(Time.deltaTime);
@@ -119,6 +133,11 @@ public class BirdController : MonoBehaviour
                 break;
             case BirdState.Failed:
                 UpdateFailed();
+                break;
+            case BirdState.Completed:
+                if (deltaTime > 0f)
+                    MoveTo(Vector2.SmoothDamp(
+                        transform.position, goalPosition, ref velocity, settleSmoothTime, maxFollowSpeed, deltaTime));
                 break;
         }
 

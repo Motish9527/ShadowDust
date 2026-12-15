@@ -156,6 +156,7 @@ public class HandTrackingMonitor : MonoBehaviour
             case BirdState.Carried: return "捧著";
             case BirdState.Unstable: return $"不穩！{DescribeProblem()}，剩 {bird.GraceTimeLeft:F1} 秒";
             case BirdState.Failed: return bird.HitWall ? "碰到牆壁，返回中" : "掉落，返回中";
+            case BirdState.Completed: return "到達終點";
             default: return "等待捧起";
         }
     }
