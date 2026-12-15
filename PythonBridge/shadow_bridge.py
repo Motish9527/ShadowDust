@@ -593,12 +593,34 @@ class LatestFrameCamera:
 
 def open_opencv_camera(index, width, height):
     """用編號開鏡頭。Windows 用 DirectShow（開得快、可以設解析度），其他平台用預設後端。"""
-    backend = cv2.CAP_DSHOW if sys.platform == "win32" else cv2.CAP_ANY
-    cap = cv2.VideoCapture(index, backend)
-    if cap.isOpened():
+    win = sys.platform == "win32"
+    backend = cv2.CAP_DSHOW if win else cv2.CAP_ANY
+
+    def configure(cap, mjpg):
         cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
         cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
+        if mjpg:
+            # 未壓縮的 720p 常被 USB 頻寬限制在 10 fps，改要 MJPG。
+            # 一定要在解析度之後設：先設的話，改解析度時會被換回 YUY2（實測）
+            cap.set(cv2.CAP_PROP_FPS, 30)
+            cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
         cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+
+    cap = cv2.VideoCapture(index, backend)
+    if cap.isOpened():
+        configure(cap, win)
+        if win and not any(cap.read()[0] for _ in range(10)):
+            print("[shadow] 鏡頭不接受 MJPG，改用預設格式")
+            cap.release()
+            cap = cv2.VideoCapture(index, backend)
+            if cap.isOpened():
+                configure(cap, False)
+    if cap.isOpened():
+        code = int(cap.get(cv2.CAP_PROP_FOURCC))
+        name = "".join(chr(code >> 8 * i & 0xFF) for i in range(4))
+        name = name if name.isascii() and name.isprintable() else str(code)
+        print(f"[shadow] 鏡頭格式 {name}，{cap.get(cv2.CAP_PROP_FRAME_WIDTH):.0f}x{cap.get(cv2.CAP_PROP_FRAME_HEIGHT):.0f}，"
+              f"標示 {cap.get(cv2.CAP_PROP_FPS):.0f} fps")
     return LatestFrameCamera(cap)
 
 
