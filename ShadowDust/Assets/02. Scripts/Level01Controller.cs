@@ -1,16 +1,97 @@
+using System.Collections;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
+/// <summary>
+/// Level001 的過關判定：所有拼圖都吸附到自己的位置後，觸發一次過關，並在幾秒後進入下一關。
+/// </summary>
 public class Level01Controller : MonoBehaviour
 {
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
-    void Start()
+    [SerializeField, Tooltip("必須全部吸附才算過關的拼圖")]
+    private PuzzleCube[] puzzlePieces = new PuzzleCube[0];
+
+    [SerializeField, Tooltip("過關時顯示在畫面中央的文字；留空則不顯示")]
+    private string completeMessage = "過關！";
+
+    [SerializeField, Min(0f), Tooltip("過關後等待幾秒才進入下一關")]
+    private float nextLevelDelay = 3f;
+
+    [SerializeField, Tooltip("直接播放本場景（沒有 LevelManager）時要載入的下一關")]
+    private string fallbackNextScene = "Level002";
+
+    private GUIStyle messageStyle;
+
+    public bool IsComplete { get; private set; }
+
+    private void Start()
     {
-        
+        if (puzzlePieces.Length == 0)
+            Debug.LogError("Level01Controller 沒有指定任何拼圖，無法判定過關。", this);
     }
 
-    // Update is called once per frame
-    void Update()
+    private void Update()
     {
-        
+        if (!IsComplete && AllPiecesSnapped())
+            CompleteLevel();
+    }
+
+    private bool AllPiecesSnapped()
+    {
+        foreach (PuzzleCube piece in puzzlePieces)
+        {
+            if (piece == null || !piece.isSnapped)
+                return false;
+        }
+
+        return puzzlePieces.Length > 0;
+    }
+
+    private void CompleteLevel()
+    {
+        IsComplete = true;
+        Debug.Log("Level Complete!");
+
+        // 直接播放關卡場景時沒有 GameManager（它從 MainMenu 帶過來）
+        if (GameManager.Instance != null)
+            GameManager.Instance.ChangeState(GameState.LevelComplete);
+
+        StartCoroutine(LoadNextLevel());
+    }
+
+    private IEnumerator LoadNextLevel()
+    {
+        yield return new WaitForSeconds(nextLevelDelay);
+
+        // 從主選單進入時由 LevelManager 管理關卡順序；直接播放本場景時沒有 LevelManager
+        LevelManager levels = LevelManager.Instance;
+        if (levels != null && levels.CurrentLevelIndex >= 0)
+            levels.NextLevel();
+        else
+            SceneManager.LoadScene(fallbackNextScene);
+    }
+
+    private void OnGUI()
+    {
+        if (!IsComplete || string.IsNullOrEmpty(completeMessage))
+            return;
+
+        if (messageStyle == null)
+        {
+            messageStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontStyle = FontStyle.Bold
+            };
+        }
+
+        messageStyle.fontSize = Screen.height / 8;
+        Rect area = new Rect(0f, 0f, Screen.width, Screen.height);
+        float shadow = Screen.height / 200f;
+
+        // 牆面很亮，先畫一層深色陰影讓文字看得清楚
+        messageStyle.normal.textColor = Color.black;
+        GUI.Label(new Rect(shadow, shadow, area.width, area.height), completeMessage, messageStyle);
+        messageStyle.normal.textColor = Color.white;
+        GUI.Label(area, completeMessage, messageStyle);
     }
 }

@@ -3,7 +3,8 @@ using UnityEngine;
 using ShadowDust.ShadowCubes;
 
 /// <summary>
-/// 偵測手部捏合並將捏合位置投影到指定平面，讓玩家抓取及拖曳指定 Tag 的關卡物件。
+/// 偵測左右手捏合並將捏合位置投影到指定平面，讓玩家抓取及拖曳指定 Tag 的關卡物件。
+/// 兩隻手各自獨立，可以同時各抓一個物件。
 /// </summary>
 public class ShadowPinchInteractor : MonoBehaviour
 {
@@ -16,6 +17,7 @@ public class ShadowPinchInteractor : MonoBehaviour
 
     [Header("Projection")]
     public Light spotLight;
+    [Tooltip("右手的游標；左手的游標會在執行時自動複製一個。")]
     public Transform pinchCursor;
     public float projectionPlaneZ = -1f;
 
@@ -24,121 +26,127 @@ public class ShadowPinchInteractor : MonoBehaviour
     private string puzzlePieceTag = "PuzzlePiece";
     public float grabDistance = 1.2f;
 
-    private Transform heldPuzzlePiece;
+    /// <summary>單隻手的捏合與抓取狀態。</summary>
+    private class HandGrab
+    {
+        public bool isLeft;
+        public string label;
+        public Transform cursor;
+        public Transform heldPiece;
+        public Vector3 grabOffset;
+        public bool isPinching;
+        public bool isHolding;
+        public bool waitForNewPinch; // 拼圖吸附後，要先張開手再捏合才能抓下一個
+    }
+
+    private readonly HandGrab rightHand = new HandGrab { isLeft = false, label = "Right" };
+    private readonly HandGrab leftHand = new HandGrab { isLeft = true, label = "Left" };
     private GameObject[] puzzlePieces = new GameObject[0];
-    private bool isHolding;
-    private Vector3 grabOffset;
-    private bool isPinching = false;
 
     private void Awake()
     {
+        rightHand.cursor = pinchCursor;
+        if (pinchCursor != null)
+        {
+            leftHand.cursor = Instantiate(pinchCursor, pinchCursor.parent);
+            leftHand.cursor.name = pinchCursor.name + " (Left)";
+            leftHand.cursor.gameObject.SetActive(false);
+        }
+
         RefreshPuzzlePieces();
     }
 
     /// <summary>
-    /// 更新手部捏合狀態、投影游標位置及物件互動。
+    /// 分別更新左右手的捏合狀態、投影游標位置及物件互動。
     /// </summary>
     void Update()
     {
         if (handSource == null) return;
 
-        
-        TrackedHand hand = handSource.GetHand(false);
+        UpdateHand(rightHand, leftHand);
+        UpdateHand(leftHand, rightHand);
+    }
+
+    private void UpdateHand(HandGrab grab, HandGrab otherGrab)
+    {
+        TrackedHand hand = handSource.GetHand(grab.isLeft);
 
         if (hand == null)
         {
-            if (pinchCursor != null)
-                pinchCursor.gameObject.SetActive(false);
+            if (grab.cursor != null)
+                grab.cursor.gameObject.SetActive(false);
 
-            if (isPinching)
+            if (grab.isPinching)
             {
-                isPinching = false;
-                Debug.Log("Pinch End - Hand Lost");
+                grab.isPinching = false;
+                Debug.Log("Pinch End - Hand Lost (" + grab.label + ")");
             }
 
-            if (isHolding)
+            if (grab.isHolding)
             {
-                isHolding = false;
-                heldPuzzlePiece = null;
-                Debug.Log("Puzzle Released - Hand Lost");
+                grab.isHolding = false;
+                grab.heldPiece = null;
+                Debug.Log("Puzzle Released - Hand Lost (" + grab.label + ")");
             }
 
             return;
         }
 
-        
         Vector3 thumb = hand.joints[4];
         Vector3 index = hand.joints[8];
-
-     
         Vector3 pinchPoint = (thumb + index) * 0.5f;
 
-       
-        float handSize = Vector3.Distance(
-            hand.joints[0],
-            hand.joints[9]
-        );
-
+        float handSize = Vector3.Distance(hand.joints[0], hand.joints[9]);
         if (handSize < 0.0001f) return;
 
-        float pinchRatio =
-            Vector3.Distance(thumb, index) / handSize;
+        float pinchRatio = Vector3.Distance(thumb, index) / handSize;
 
-        if (!isPinching && pinchRatio < pinchThreshold)
+        if (!grab.isPinching && pinchRatio < pinchThreshold)
         {
-            isPinching = true;
+            grab.isPinching = true;
+            grab.waitForNewPinch = false;
             RefreshPuzzlePieces();
-            Debug.Log("Pinch Start");
+            Debug.Log("Pinch Start (" + grab.label + ")");
         }
-        else if (isPinching && pinchRatio > releaseThreshold)
+        else if (grab.isPinching && pinchRatio > releaseThreshold)
         {
-            isPinching = false;
-            Debug.Log("Pinch End");
+            grab.isPinching = false;
+            Debug.Log("Pinch End (" + grab.label + ")");
         }
 
-        
-        if (spotLight == null || pinchCursor == null)
+        if (spotLight == null || grab.cursor == null)
             return;
 
         Vector3 lightPos = spotLight.transform.position;
         Vector3 direction = pinchPoint - lightPos;
 
-        
         if (Mathf.Abs(direction.z) < 0.0001f)
             return;
 
         float t = (projectionPlaneZ - lightPos.z) / direction.z;
-
         if (t <= 0f) return;
 
-        Vector3 projectedPoint = lightPos + direction * t;
-
-        pinchCursor.gameObject.SetActive(true);
-        pinchCursor.position = projectedPoint;
-        UpdatePuzzleInteraction();
+        grab.cursor.gameObject.SetActive(true);
+        grab.cursor.position = lightPos + direction * t;
+        UpdatePuzzleInteraction(grab, otherGrab);
     }
 
-
     /// <summary>
-    /// 依捏合狀態抓取、移動或放開最近的 Tag 符合物件。
+    /// 依捏合狀態抓取、移動或放開最近的 Tag 符合物件。另一隻手正拿著的物件不會被搶走。
     /// </summary>
-    void UpdatePuzzleInteraction()
+    private void UpdatePuzzleInteraction(HandGrab grab, HandGrab otherGrab)
     {
-        if (pinchCursor == null)
-            return;
+        Vector3 cursorPos = grab.cursor.position;
 
-        if (!pinchCursor.gameObject.activeSelf)
-            return;
-
-        Vector3 cursorPos = pinchCursor.position;
-
-        
-        if (isPinching && !isHolding)
+        if (grab.isPinching && !grab.isHolding && !grab.waitForNewPinch)
         {
             float closestDistance = grabDistance;
             foreach (GameObject piece in puzzlePieces)
             {
-                if (piece == null || !piece.activeInHierarchy)
+                if (piece == null || !piece.activeInHierarchy || IsSnapped(piece.transform))
+                    continue;
+
+                if (otherGrab.isHolding && otherGrab.heldPiece == piece.transform)
                     continue;
 
                 Vector3 piecePosition = piece.transform.position;
@@ -150,37 +158,53 @@ public class ShadowPinchInteractor : MonoBehaviour
                 if (distance <= closestDistance)
                 {
                     closestDistance = distance;
-                    heldPuzzlePiece = piece.transform;
+                    grab.heldPiece = piece.transform;
                 }
             }
 
-            if (heldPuzzlePiece != null)
+            if (grab.heldPiece != null)
             {
-                isHolding = true;
-                grabOffset = heldPuzzlePiece.position - cursorPos;
-                Debug.Log("Puzzle Grabbed: " + heldPuzzlePiece.name);
+                grab.isHolding = true;
+                grab.grabOffset = grab.heldPiece.position - cursorPos;
+                Debug.Log("Puzzle Grabbed: " + grab.heldPiece.name + " (" + grab.label + ")");
             }
         }
 
-        if (isHolding)
+        if (grab.isHolding)
         {
-            if (isPinching)
+            if (grab.isPinching)
             {
-                if (heldPuzzlePiece == null)
+                if (grab.heldPiece == null)
                 {
-                    isHolding = false;
+                    grab.isHolding = false;
                     return;
                 }
 
-                heldPuzzlePiece.position = cursorPos + grabOffset;
+                // 已吸附到位：自動放手，不再拖動
+                if (IsSnapped(grab.heldPiece))
+                {
+                    grab.isHolding = false;
+                    grab.heldPiece = null;
+                    grab.waitForNewPinch = true;
+                    Debug.Log("Puzzle Released - Snapped (" + grab.label + ")");
+                    return;
+                }
+
+                grab.heldPiece.position = cursorPos + grab.grabOffset;
             }
             else
             {
-                isHolding = false;
-                heldPuzzlePiece = null;
-                Debug.Log("Puzzle Released");
+                grab.isHolding = false;
+                grab.heldPiece = null;
+                Debug.Log("Puzzle Released (" + grab.label + ")");
             }
         }
+    }
+
+    /// <summary>沒有 PuzzleCube 的物件（例如測試方塊）一律視為未吸附。</summary>
+    private static bool IsSnapped(Transform piece)
+    {
+        return piece.TryGetComponent(out PuzzleCube cube) && cube.isSnapped;
     }
 
     private void RefreshPuzzlePieces()
