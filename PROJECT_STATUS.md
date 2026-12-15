@@ -2,16 +2,17 @@
 
 - 盤點日期：2026-12-15
 - Unity 版本：6000.6.0f1
-- 最後更新：2026-12-15，已加入三組拼圖的吸附修正
-- 對應 commit：`624f57e`，另有未提交的變更：Unity MCP 套件、Level001 場景、`PuzzleCube.cs`、`ShadowPinchInteractor.cs`
+- 最後更新：2026-12-15，加入 Level002 的小鳥運送與迷宮
+- 盤點以 `624f57e` 為基準，之後的修改已同步更新在各節
 
 ## 摘要
 
-**手部追蹤、手影投射、捏合拖曳的程式都已寫好，但遊戲還不能從頭玩到尾。** 目前的重點有三個：
+**手部追蹤、手影投射、捏合拖曳的程式都已寫好，但遊戲還不能從頭玩到尾。** 目前的重點有四個：
 
 1. **Level001 已可完整遊玩：** 抓取、吸附、過關，然後自動進入 Level002（使用者已於 2026-12-15 實測）。
 2. **主選單沒有開始按鈕**，只能直接播放 Level001。
-3. **Level002 和 Level003 是同一份測試場景的複本**，沒有各自的玩法。
+3. **Level002 開發中：** 已可用雙手捧起小鳥、穿越迷宮，碰牆或捧不穩會回到起點（已實測）。還沒有印記、石門與過關。
+4. **Level003 仍是測試場景**，沒有自己的玩法。
 
 另外，專案目前使用 **Built-in 渲染管線，不是 URP**，這會影響 Shader 的開發方式，需要先決定。
 
@@ -68,8 +69,8 @@ ShadowDust_Package/
 | `Scenes/DustBox` | 停用 | 吹灰塵原型 |
 | `01. Scenes/00. MainMenu` | 啟用（第一個載入） | 4 個 Cube、相機、燈光、`GameManager` 物件，無 UI |
 | `01. Scenes/Level001` | 啟用 | 拼圖關卡 |
-| `01. Scenes/Level002` | 啟用 | 測試場景複本 |
-| `01. Scenes/Level003` | 啟用 | 與 Level002 內容完全相同 |
+| `01. Scenes/Level002` | 啟用 | 雙手運送小鳥的迷宮關卡（開發中） |
+| `01. Scenes/Level003` | 啟用 | 測試場景，沒有關卡玩法 |
 | `01. Scenes/Ending` | 啟用 | 只有相機與燈光 |
 | `Scenes/Level01` | 不在清單 | 舊版測試場景 |
 
@@ -162,16 +163,22 @@ ShadowDust_Package/
 
 ### D. Level002、Level003
 
-兩個場景檔的內容完全相同，是以 ShadowCubes 原型為基礎，加上捏合互動的測試場景。
+**Level002：雙手手影運送小鳥**（腳本在 `02. Scripts/Level02/`）
 
 | 功能 | 狀態 | 依據 |
 |---|---|---|
-| 手部追蹤與手影 | ✅ 🎮 | 場景含有完整的 ShadowCubes 元件 |
-| 捏合拖曳單一測試方塊 | ✅ 🎮 | `Level01 Manager` 的 `ShadowPinchInteractor`，搭配 Tag 為 `PuzzlePiece` 的 `Test_Grab Cube` |
-| 關卡專屬玩法與程式 | ❌ | 沒有 Level002、Level003 專用腳本 |
-| 目標、吸附與過關 | ❌ | 沒有 `PuzzleCube`、Slot 或過關程式 |
+| 雙手影子位置、距離與高度差 | ✅ | `DualHandShadowInteractor`。門檻以手影長度的倍數表示，不受手的遠近影響 |
+| 少一隻手時推算位置 | ✅ | 同上，`ApplySingle()`，最多 1 秒 |
+| 捧起、平滑跟隨、平衡、失敗復原 | ✅ | `BirdController`：`Idle`、`Carried`、`Unstable`、`Failed` |
+| 迷宮碰撞 | ✅ | `BirdController.MoveUntilWall()` 檢查整段移動路徑。牆壁使用 `BoxCollider2D`，放在 `MazeWalls` |
+| 追蹤品質測試（T 鍵） | ✅ | `HandTrackingMonitor`，只供測試 |
+| 印記、石門、終點與過關 | ❌ | 尚未開發 |
 
-專案文件中沒有這兩關的玩法設計，需要先補上設計才能開發。
+2026-12-15 使用者實測：遊戲可用率 99.5%；原始追蹤為雙手 94.7%、左右認錯 1.6%、只看到一手 3.7%。
+
+舊的測試物件收在 `99. Prototype (disabled)`，沒有刪除。
+
+**Level003** 仍是 ShadowCubes 原型加上捏合互動的測試場景，沒有專屬玩法，需要先補上設計。
 
 ### E. 其他功能
 
@@ -225,9 +232,9 @@ ShadowDust_Package/
 - MCP 回報為 Built-in，`manifest.json` 沒有 URP 套件，Graphics 與所有 Quality 等級也沒有指定管線資產。
 - 若要改用 URP，需轉換 19 個材質，並重新確認聚光燈陰影的效果。
 
-**問題 6：Level002、Level003 會持續掉落方塊**
-- 兩個場景的 `ShadowCubeSpawner` 元件仍是啟用，每秒掉一顆，最多 150 顆。
-- Level001 的這個元件已停用，不會掉落。
+**問題 6：Level003 會持續掉落方塊**
+- `ShadowCubeSpawner` 元件仍是啟用，每秒掉一顆，最多 150 顆。
+- Level001、Level002 的這個元件已停用，不會掉落。
 
 **問題 7：手影碰撞體可能推開尚未吸附的拼圖**（已修正，已實測）
 - 影子碰撞體的 Z 範圍（-4 到 0.5）涵蓋拼圖，原本可能在抓取前先把拼圖推走。三個拼圖的 Rigidbody 已勾選 Is Kinematic，不再受力。
@@ -270,6 +277,9 @@ Level01Controller ──→ PuzzleCube.isSnapped（三個拼圖）、GameManager
 
 MediaPipeBridgeProcess ──→ PythonBridge/shadow_bridge.py ──→ bridge.py
 MediaPipeHandRig       ──→ MediaPipeHandSource
+DualHandShadowInteractor ──→ MediaPipeHandSource、Spot Light、ShadowProjection、OneEuroFilter
+BirdController           ──→ DualHandShadowInteractor、BirdSpawnPoint、迷宮的 Collider2D
+
 ShadowHandProjector    ──→ MediaPipeHandRig、Spot Light、ShadowHand3D、ShadowHandReceiver
 ShadowHand3D           ──→ ShadowHandReceiver
 ShadowSourceSwitch     ──→ ShadowHand3D、ShadowHandProjector、燈光
@@ -294,7 +304,7 @@ DustHud ──→ DustField ──→ MicBlowDetector
 | 3 | 製作最簡單的主選單與結局畫面 | 不用右鍵選單就能走完整個流程 |
 | 4 | 決定使用 URP 或 Built-in | 決定寫入本文件，需要時完成材質轉換 |
 | 5 | 將手部系統做成 Prefab | 各場景共用同一份 |
-| 6 | 設計並實作 Level002、Level003；評估其中一關使用 DustBox | 兩關各有玩法與過關條件 |
+| 6 | 完成 Level002 的印記、石門與過關；設計並實作 Level003 | 兩關各有玩法與過關條件 |
 | 7 | 自訂 Shader、筆刷殘影、音效 | 依美術方向決定 |
 
 第 4 項必須在製作 Shader 與 Render Texture 效果之前完成，否則可能需要重做。
