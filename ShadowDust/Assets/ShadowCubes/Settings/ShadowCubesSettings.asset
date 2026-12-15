@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ef1771d250f33425d9464f98f3f2548f, type: 3}
+  m_Name: ShadowCubesSettings
+  m_EditorClassIdentifier: Assembly-CSharp::ShadowDust.ShadowCubes.ShadowCubesSettings
+  pythonBridgeFolder: ../PythonBridge
+  autoStartBridge: 1
+  camera: auto
+  extraBridgeArgs: 
+  handPort: 5065
+  silhouettePort: 5067
+  previewPort: 5069
+  handTimeout: 0.3
+  handScale: 7
+  cameraHorizontalFov: 65
+  referenceDistance: 0.55
+  heightOffset: 0.22
+  positionGain: 1.4
+  depthGain: 1
+  positionSmoothing: 0.6
+  shapeSmoothing: 0.35
+  lightMoveSpeed: 4
+  lightZRange: {x: -16, y: -9.6}
+  colliderColumns: 96
+  maxColliderBoxes: 600
+  spawnOnStart: 1
+  spawnInterval: 1
+  maxCubes: 150
+  cubeSizeRange: {x: 0.5, y: 0.9}
+  spawnHeight: 5.5
+  spawnXRange: {x: -7, y: 7}
+  spawnZRange: {x: -2.4, y: -0.6}
+  removeBelowY: -10

@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1045 &1
+EditorBuildSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Scenes:
+  - enabled: 0
+    path: Assets/Scenes/ShadowCubes.unity
+    guid: f15fb7e6fdea74bddac0fffac03e5661
+  - enabled: 0
+    path: Assets/Scenes/DustBox.unity
+    guid: b7db100f26bbc44c494b58838cbfd349
+  - enabled: 1
+    path: Assets/01. Scenes/00. MainMenu.unity
+    guid: e3a3c8fecf8e9f84b89bd68b90d8e226
+  - enabled: 1
+    path: Assets/01. Scenes/Level001.unity
+    guid: 4a899a2f970422d4c8c8bf0faedd1979
+  - enabled: 1
+    path: Assets/01. Scenes/Level002.unity
+    guid: c516b21496c797d4c9da6a4c03d0f260
+  - enabled: 1
+    path: Assets/01. Scenes/Level003.unity
+    guid: cf0a75de007b48a4fa976cdfc9dbf887
+  - enabled: 1
+    path: Assets/01. Scenes/Ending.unity
+    guid: fca772dac916a174583f7e3bf686430c
+  m_configObjects: {}

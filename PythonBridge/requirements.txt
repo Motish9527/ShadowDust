@@ -1,0 +1,5 @@
+# 手部追蹤需要的套件（Python 3.12，Windows 與 Mac 都有現成的安裝檔）
+# mediapipe 會一起裝 opencv-contrib-python；不要另外裝 opencv-python，兩個都裝會搶同一個 cv2
+mediapipe==1.2.2
+opencv-contrib-python==5.0.0.93
+numpy==2.5.4

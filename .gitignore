@@ -1,0 +1,22 @@
+# Unity 自己會重建的東西
+ShadowDust/[Ll]ibrary/
+ShadowDust/[Tt]emp/
+ShadowDust/[Oo]bj/
+ShadowDust/[Ll]ogs/
+ShadowDust/[Uu]ser[Ss]ettings/
+ShadowDust/[Bb]uild/
+ShadowDust/*.csproj
+ShadowDust/*.sln
+ShadowDust/*.slnx
+ShadowDust/.vs/
+ShadowDust/.idea/
+# Python 環境每台電腦自己裝
+PythonBridge/.venv/
+# Windows 免安裝 Python 很大，用 tools/make_python_win.sh 產生，打包時才放進 zip
+PythonBridge/python_win/
+__pycache__/
+# 測試輸出與打包
+out/
+dist/
+.DS_Store
+*.log

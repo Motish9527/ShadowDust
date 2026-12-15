@@ -1,0 +1,45 @@
+# Unity 6 專案用 .gitignore（放在 Unity 專案根目錄，與 Assets、Packages、ProjectSettings 同一層）
+# 開頭的「/」表示只比對根目錄，避免誤排除 Assets 或 Packages 裡同名的資料夾。
+
+# ---- Unity 自動生成 ----
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+/.utmp/
+
+# ---- 建置輸出 ----
+/[Bb]uild/
+/[Bb]uilds/
+*_BackUpThisFolder_ButDontShipItWithYourGame/
+*_BurstDebugInformation_DoNotShip/
+
+# ---- 當機紀錄與記錄檔 ----
+/*.log
+/sysinfo.txt
+/mono_crash.*
+
+# ---- Visual Studio / Rider（方案與專案檔由 Unity 重新產生）----
+.vs/
+.idea/
+/*.csproj
+/*.sln
+/*.slnx
+*.csproj.user
+*.suo
+*.DotSettings.user
+
+# ---- VS Code（保留可共用的設定，排除其他個人檔案）----
+/.vscode/*
+!/.vscode/settings.json
+!/.vscode/launch.json
+!/.vscode/extensions.json
+
+# ---- 作業系統與編輯器暫存檔 ----
+.DS_Store
+Thumbs.db
+[Dd]esktop.ini
+*.swp
