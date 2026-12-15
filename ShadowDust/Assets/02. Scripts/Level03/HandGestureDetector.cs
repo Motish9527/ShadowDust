@@ -35,6 +35,12 @@ public class HandGestureDetector : MonoBehaviour
         public Vector3 FingertipPosition { get; internal set; }
         public HandGesture Gesture { get; internal set; }
 
+        /// <summary>被觸手抓住；由 ShadowAttackController 設定。</summary>
+        public bool IsRestrained { get; internal set; }
+
+        /// <summary>可以用來擦除或書寫。</summary>
+        public bool CanAct => IsAvailable && !IsRestrained;
+
         internal Vector2 RawPalm;
         internal HandGesture Candidate;
         internal float CandidateTime;

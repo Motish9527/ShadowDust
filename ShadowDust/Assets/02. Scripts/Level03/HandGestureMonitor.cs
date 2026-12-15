@@ -8,6 +8,8 @@ using UnityEngine;
 public class HandGestureMonitor : MonoBehaviour
 {
     [SerializeField] private HandGestureDetector detector;
+    [SerializeField, Tooltip("可留空；有指定時會顯示觸手攻擊狀態")]
+    private ShadowAttackController attack;
 
     [Header("Cursors")]
     [SerializeField] private Transform leftCursor;
@@ -64,7 +66,10 @@ public class HandGestureMonitor : MonoBehaviour
         }
 
         style.fontSize = Mathf.Max(12, Screen.height / 45);
-        var content = new GUIContent(Describe("左手", detector.Left) + "\n" + Describe("右手", detector.Right));
+        string text = Describe("左手", detector.Left) + "\n" + Describe("右手", detector.Right);
+        if (attack != null)
+            text += "\n觸手　" + DescribeAttack();
+        var content = new GUIContent(text);
         Vector2 size = style.CalcSize(content);
         GUI.Box(new Rect(12f, 12f, size.x, size.y), content, style);
     }
@@ -74,9 +79,21 @@ public class HandGestureMonitor : MonoBehaviour
         if (!hand.IsAvailable)
             return label + "　沒有追蹤到";
 
-        return $"{label}　{DescribeGesture(hand.Gesture)}　伸直程度：" +
+        return $"{label}　{(hand.IsRestrained ? "被抓住！" : "")}{DescribeGesture(hand.Gesture)}　伸直程度：" +
                $"食指 {hand.GetStraightness(0):F2}　中指 {hand.GetStraightness(1):F2}　" +
                $"無名指 {hand.GetStraightness(2):F2}　小指 {hand.GetStraightness(3):F2}";
+    }
+
+    private string DescribeAttack()
+    {
+        switch (attack.State)
+        {
+            case AttackState.Waiting: return $"{attack.TimeUntilAttack:F0} 秒後攻擊";
+            case AttackState.Warning: return "預警！";
+            case AttackState.Reaching: return "攻擊中";
+            case AttackState.Holding: return "抓住了，按 Space 掙脫";
+            default: return "未啟動";
+        }
     }
 
     private static string DescribeGesture(HandGesture gesture)

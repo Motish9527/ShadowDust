@@ -187,7 +187,9 @@ ShadowDust_Package/
 | 場景分組 | ✅ | 與 Level002 相同，舊測試物件收在 `99. Prototype (disabled)` |
 | 左右手獨立的手勢、掌心與指尖投影 | ✅ | `HandGestureDetector`（已實測） |
 | 手勢測試顯示 | ✅ | `HandGestureMonitor`，只供測試 |
-| 觸手攻擊、擦除、書寫、霧氣、過關 | ❌ | 依序開發中 |
+| 觸手攻擊與 Space 掙脫 | ✅ | `ShadowAttackController`、`ShadowTentacle`（已實測） |
+| 硬體接口 | 🟡 | `HardwareBridge`，目前只輸出 Log，尚未接硬體 |
+| 擦除、書寫、霧氣、過關 | ❌ | 依序開發中 |
 
 ### E. 其他功能
 
