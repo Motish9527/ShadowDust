@@ -14,6 +14,8 @@ public class HandGestureMonitor : MonoBehaviour
     private NameEraseController erase;
     [SerializeField, Tooltip("可留空；有指定時會顯示書寫進度")]
     private StrokeWritingController writing;
+    [SerializeField, Tooltip("可留空；有指定時會顯示霧氣狀態")]
+    private FogController fog;
 
     [Header("Cursors")]
     [SerializeField] private Transform leftCursor;
@@ -77,6 +79,8 @@ public class HandGestureMonitor : MonoBehaviour
             text += "\n擦除　" + (erase.IsComplete ? "完成" : $"{erase.Progress:P0}（到 {erase.RequiredRatio:P0} 完成）");
         if (writing != null)
             text += "\n書寫　" + DescribeWriting();
+        if (fog != null)
+            text += "\n霧氣　" + DescribeFog();
         var content = new GUIContent(text);
         Vector2 size = style.CalcSize(content);
         GUI.Box(new Rect(12f, 12f, size.x, size.y), content, style);
@@ -90,6 +94,14 @@ public class HandGestureMonitor : MonoBehaviour
         return $"{label}　{(hand.IsRestrained ? "被抓住！" : "")}{DescribeGesture(hand.Gesture)}　伸直程度：" +
                $"食指 {hand.GetStraightness(0):F2}　中指 {hand.GetStraightness(1):F2}　" +
                $"無名指 {hand.GetStraightness(2):F2}　小指 {hand.GetStraightness(3):F2}";
+    }
+
+    private string DescribeFog()
+    {
+        string text = $"濃度 {fog.Density:P0}　";
+        if (fog.BlowStrength > 0f) return text + "吹氣中";
+        if (fog.Density >= 1f) return text + "按住 F 吹散";
+        return text + (fog.TimeUntilRecovery > 0f ? $"{fog.TimeUntilRecovery:F0} 秒後恢復" : "恢復中");
     }
 
     private string DescribeWriting()

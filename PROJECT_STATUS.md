@@ -191,7 +191,8 @@ ShadowDust_Package/
 | 硬體接口 | 🟡 | `HardwareBridge`，目前只輸出 Log，尚未接硬體 |
 | 手掌擦除「頓」 | ✅ | `NameEraseController`、`04. Shaders/ErasableText.shader`（已實測）。文字為圖片，放在 `03. Meterials/Identity/Textures` |
 | 食指書寫「門」 | ✅ | `StrokeWritingController`、`StrokeCheckpoint`（已實測）。筆畫在 `WhoAreYou/Name_4_Correct`，移動 `Point` 可修改形狀 |
-| 霧氣、過關 | ❌ | 依序開發中 |
+| 霧氣循環 | ✅ | `FogController`、`04. Shaders/WallFog.shader`（已實測）。目前用 F 鍵，外部吹氣輸入呼叫 `SetExternalBlow()` |
+| 完整流程與過關 | ❌ | 開發中 |
 
 ### E. 其他功能
 
