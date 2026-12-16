@@ -10,7 +10,7 @@ using UnityEngine.SceneManagement;
 public class LevelCompletion : MonoBehaviour
 {
     [SerializeField, Tooltip("過關時顯示在畫面中央的文字；留空則不顯示")]
-    private string completeMessage = "過關！";
+    private string completeMessage = "PASS";
 
     [SerializeField, Min(0f), Tooltip("過關後等待幾秒才進入下一關")]
     private float nextLevelDelay = 3f;

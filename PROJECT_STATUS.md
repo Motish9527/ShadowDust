@@ -157,7 +157,7 @@ ShadowDust_Package/
 | 三個拼圖可被抓取、拖曳 | ✅ | 三者的 Tag 都正確 |
 | 三組吸附，各對應一個 Slot | ✅ | `PuzzleCube.Update()`、`Snap()`。拼圖與 Slot 的 Z 已對齊 |
 | 吸附後鎖定並自動放手 | ✅ | `PuzzleCube.Snap()` 將 Rigidbody 設為 Kinematic；`ShadowPinchInteractor.IsSnapped()` 排除已吸附的拼圖 |
-| 過關判定 | ✅ | `02. Scripts/Level01Controller.cs`：三個拼圖都吸附後觸發一次，畫面顯示「過關！」，並將 `GameManager` 狀態改為 `LevelComplete`。掛在 `Level01 Manager` |
+| 過關判定 | ✅ | `02. Scripts/Level01Controller.cs`：三個拼圖都吸附後觸發一次，畫面顯示「PASS」，並將 `GameManager` 狀態改為 `LevelComplete`。掛在 `Level01 Manager` |
 | 過關後切換關卡 | ✅ | `Level01Controller.LoadNextLevel()`：過關 3 秒後呼叫 `LevelManager.NextLevel()`；沒有 `LevelManager` 時直接載入 Level002 |
 
 ### D. Level002、Level003
@@ -172,7 +172,7 @@ ShadowDust_Package/
 | 迷宮碰撞 | ✅ | `BirdController.MoveUntilWall()` 檢查整段移動路徑。牆壁使用 `BoxCollider2D`，放在 `MazeWalls` |
 | 追蹤品質測試（T 鍵） | ✅ | `HandTrackingMonitor`，只供測試 |
 | 印記、石門與 Checkpoint | ✅ | `BirdCheckpoint`、`GateController`，順序由 `Level02 Manager` 的 `Level02Controller` 管理，數量可在 Inspector 調整 |
-| 終點與過關 | ✅ | 印記全部啟動後到達 `Goal` 即過關。`LevelCompletion` 顯示「過關！」，3 秒後進入下一關 |
+| 終點與過關 | ✅ | 印記全部啟動後到達 `Goal` 即過關。`LevelCompletion` 顯示「PASS」，3 秒後進入下一關 |
 
 印記順序不會隨位置自動改變。修改迷宮路線後，要在 `Level02Controller` 的 `Checkpoints` 清單依小鳥經過的順序排列；目前是 `Checkpoint02`、`Checkpoint01`。
 

@@ -2991,7 +2991,9 @@ MonoBehaviour:
   - {fileID: 458930970}
   - {fileID: 1374752933}
   - {fileID: 1484999310}
-  completeMessage: "\u904E\u95DC\uFF01"
+  completeMessage: PASS
+  nextLevelDelay: 3
+  fallbackNextScene: Level002
 --- !u!1 &939444294
 GameObject:
   m_ObjectHideFlags: 0

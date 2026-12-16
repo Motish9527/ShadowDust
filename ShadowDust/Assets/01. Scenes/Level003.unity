@@ -2571,7 +2571,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 522406f43ffd0b4499a0fd47ee256e16, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::LevelCompletion
-  completeMessage: "\u904E\u95DC\uFF01"
+  completeMessage: PASS
   nextLevelDelay: 3
   fallbackNextScene: Ending
   onCompleted:

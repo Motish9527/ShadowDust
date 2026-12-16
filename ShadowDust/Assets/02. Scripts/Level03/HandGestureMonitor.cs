@@ -109,7 +109,7 @@ public class HandGestureMonitor : MonoBehaviour
             case Level03State.QuestionHidden: return "再次吹散霧氣";
             case Level03State.Erasing: return "用手掌擦掉「頓」";
             case Level03State.Writing: return "用食指寫「門」";
-            default: return "過關";
+            default: return "PASS";
         }
     }
 
