@@ -152,6 +152,14 @@ namespace ShadowDust.EditorTools
             Build(BuildTarget.StandaloneOSX, "Build/JianxiQuestTest.app", QuestScenes.Paths);
         }
 
+        /// <summary>《間隙》Quest 版的 Windows 執行檔，只給自動測試用（-questflowtest）。要先在 Unity Hub 裝 Windows Build Support。</summary>
+        [MenuItem("ShadowDust/Quest：輸出《間隙》Windows 測試版")]
+        public static void BuildGameWindowsTest()
+        {
+            QuestScenes.Generate();
+            Build(BuildTarget.StandaloneWindows64, "Build/JianxiQuestTest/ShadowDust.exe", QuestScenes.Paths);
+        }
+
         static void Build(BuildTarget target, string path, params string[] scenes)
         {
             // OpenXR 的設定檔要在開始輸出前就存在，不然第一次輸出一定失敗
