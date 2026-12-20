@@ -47,7 +47,27 @@ public class QuestFlowTest : MonoBehaviour
         Check("主選單：假的手部追蹤有啟動", fake != null && fake.Running, fake == null ? "沒有 QuestFakeHands" : "Running " + fake.Running);
         yield return Shot("00_menu");
         fake.FreezeBothHands = true;
-        yield return WaitScene("Level001", 8f, "主選單：舉起雙手進入 Level001");
+        yield return Opening(fake);
+
+        // Level001 從棺木醒來的運鏡：手放下看一段，再雙手舉起跳過（換場景後假手是新的一份）
+        fake = One<QuestFakeHands>();
+        fake.FreezeBothHands = false;
+        fake.ShowHands = false;
+        var intro = One<Level01Intro>();
+        var cut = One<QuestCutscene>();
+        yield return new WaitForSeconds(2.5f);
+        Check("Level001：醒來運鏡在播，頭盔架跟著運鏡", intro != null && intro.IsPlaying && cut != null && cut.Following,
+            intro == null ? "沒有 Level01Intro" : $"播放 {intro.IsPlaying}，跟著 {(cut != null && cut.Following)}，眼前暗 {(cut != null ? cut.Darkness : -1f):0.00}");
+        yield return Shot("01_level001_intro");
+        var introRig = One<QuestRig>();
+        fake.ShowHands = true;
+        fake.FreezeBothHands = true;
+        float waited = 0f;
+        while (intro != null && intro.IsPlaying && waited < 6f) { waited += Time.deltaTime; yield return null; }
+        yield return new WaitForSeconds(1f);
+        var spot = introRig.customSpot ? introRig.headPosition : introRig.settings.questHeadPosition;
+        Check("Level001：雙手舉起跳過運鏡，回到玩的位置", intro != null && !intro.IsPlaying && !cut.Following && Vector3.Distance(Camera.main.transform.position, spot) < 0.05f,
+            $"{waited:0.0} 秒，頭 {Camera.main.transform.position}，預定 {spot}，大小 {introRig.transform.localScale.x}");
 
         yield return LevelChecks("Level001");
         fake = One<QuestFakeHands>();
@@ -120,6 +140,34 @@ public class QuestFlowTest : MonoBehaviour
         File.WriteAllText(Path.Combine(dir, "result.json"), $"{{\"pass\":{pass},\"total\":{total},\"checks\":[{json}]}}");
         Debug.Log($"[QuestFlowTest] {pass}/{total} 通過 → {dir}");
         Application.Quit(pass == total ? 0 : 1);
+    }
+
+    /// <summary>主選單舉手：播開場（頭盔架跟著運鏡走、眼皮變暗），手放下看一段，再雙手舉起跳過，進 Level001。</summary>
+    private IEnumerator Opening(QuestFakeHands fake)
+    {
+        var menu = One<MainMenuController>();
+        var cut = One<QuestCutscene>();
+        if (menu == null || cut == null)
+        {
+            Check("主選單：有開場演出", false, $"MainMenuController {menu != null}，QuestCutscene {cut != null}");
+            yield return WaitScene("Level001", 8f, "主選單：舉起雙手進入 Level001");
+            yield break;
+        }
+        float t = 0f;
+        while (!(cut.director != null && cut.director.state == UnityEngine.Playables.PlayState.Playing) && t < 6f) { t += Time.deltaTime; yield return null; }
+        Check("主選單：舉起雙手開始播開場", cut.director != null && cut.director.state == UnityEngine.Playables.PlayState.Playing, $"{t:0.0} 秒");
+        fake.FreezeBothHands = false;
+        fake.ShowHands = false;
+        yield return new WaitForSeconds(3f);
+        Check("開場：頭盔架跟著運鏡走", cut.Following && Vector3.Distance(Camera.main.transform.position, cut.shot.position) < 0.05f,
+            $"跟著 {cut.Following}，眼睛 {Camera.main.transform.position}，運鏡 {cut.shot.position}");
+        yield return Shot("00_opening_walk");
+        float darkest = 0f;
+        for (float w = 0f; w < 6f; w += Time.deltaTime) { darkest = Mathf.Max(darkest, cut.Darkness); if (w > 3f && w - Time.deltaTime <= 3f) yield return Shot("00_opening_later"); yield return null; }
+        Check("開場：眼皮黑幕跟著 Timeline 變暗", darkest > 0.2f || cut.director.time < cut.director.duration * 0.5, $"最暗 {darkest:0.00}，播到 {cut.director.time:0.0}/{cut.director.duration:0.0} 秒");
+        fake.ShowHands = true;
+        fake.FreezeBothHands = true;
+        yield return WaitScene("Level001", cut.skipHoldSeconds + 6f, "開場：雙手舉起跳過，進 Level001");
     }
 
     private IEnumerator LevelChecks(string level)

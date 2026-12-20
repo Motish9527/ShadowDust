@@ -5,7 +5,9 @@ using ShadowDust;
 using ShadowDust.ShadowCubes;
 using UnityEditor;
 using UnityEditor.SceneManagement;
+using Unity.Cinemachine;
 using UnityEngine;
+using UnityEngine.Playables;
 
 namespace ShadowDust.EditorTools
 {
@@ -163,6 +165,7 @@ namespace ShadowDust.EditorTools
 
             if (shadowLevel) ConvertShadowLevel(path, settings, mediaPipe, source, hands);
             else AddRaiseHands(path, cam, source);
+            AddCutscene(path, cam, rig, source);
             AddSceneMenu(path, cam, source);
 
             if (isFirst) new GameObject("Quest Flow Test（-questflowtest 才動作）").AddComponent<QuestFlowTest>();
@@ -274,7 +277,56 @@ namespace ShadowDust.EditorTools
             raise.action = menu ? QuestRaiseHands.Action.StartGame : QuestRaiseHands.Action.ReturnToMainMenu;
             raise.prompt = menu ? "把雙手舉到眼前，開始遊戲" : "結束\n把雙手舉到眼前，回到開頭";
             raise.fallbackScene = menu ? "Level001" : "00. MainMenu";
-            Log(path, menu ? "舉起雙手開始遊戲" : "舉起雙手回到主選單");
+            raise.menu = menu ? One<MainMenuController>() : null;
+            if (raise.menu != null)
+            {
+                // 電腦版的標題是螢幕上的 UI，頭盔裡看不到，寫進牆上的提示
+                var title = new SerializedObject(raise.menu).FindProperty("title").stringValue;
+                if (!string.IsNullOrEmpty(title)) raise.prompt = title + "\n\n" + raise.prompt;
+            }
+            Log(path, !menu ? "舉起雙手回到主選單" : raise.menu != null ? "舉起雙手播開場，播完進第一關" : "舉起雙手開始遊戲");
+        }
+
+        /// <summary>
+        /// 有 Cinemachine 運鏡的場景（主選單開場、Level001 醒來）：運鏡改搬一個看不見的位置，頭盔架跟著它走；
+        /// 眼皮後製換成眼前的黑幕；雙手舉到眼前跳過。
+        /// </summary>
+        static void AddCutscene(string path, Camera cam, QuestRig rig, QuestHandSource source)
+        {
+            var brain = cam.GetComponent<CinemachineBrain>();
+            if (brain == null) return;
+            var shot = new GameObject("Quest Cutscene Shot（運鏡位置，看不見）").transform;
+            shot.SetPositionAndRotation(cam.transform.position, cam.transform.rotation);
+            // 運鏡位置也放一個關著的相機：Cinemachine 的鏡頭設定和 Level01Intro 結束時「把相機搬回原位」都改套在它身上，不動到玩家的頭
+            var shotCam = shot.gameObject.AddComponent<Camera>();
+            shotCam.fieldOfView = cam.fieldOfView;
+            shotCam.enabled = false;
+            var cut = new GameObject("Quest Cutscene（頭盔架跟著運鏡）").AddComponent<QuestCutscene>();
+            cut.rig = rig;
+            cut.source = source;
+            cut.brain = brain;
+            cut.shot = shot;
+            cut.faint = cam.GetComponent<FaintEffect>();
+            cut.overlayMaterial = MenuMaterial();
+            cut.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            var intro = One<Level01Intro>();
+            var menu = One<MainMenuController>();
+            if (intro != null)
+            {
+                cut.skipTarget = intro;
+                cut.skipMethod = "Skip";
+                var so = new SerializedObject(intro);
+                cut.director = so.FindProperty("director").objectReferenceValue as PlayableDirector;
+                so.FindProperty("mainCamera").objectReferenceValue = shotCam;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+            else if (menu != null)
+            {
+                cut.skipTarget = menu;
+                cut.skipMethod = "SkipOpening";
+                cut.director = new SerializedObject(menu).FindProperty("opening").objectReferenceValue as PlayableDirector;
+            }
+            Log(path, $"運鏡改成頭盔架跟著走（{(cut.director != null ? cut.director.name : "沒有 Director")}），眼皮改成眼前黑幕，雙手舉起跳過");
         }
 
         const string MenuMaterialPath = "Assets/Quest/Materials/QuestSceneMenu.mat";

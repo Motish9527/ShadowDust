@@ -12,6 +12,8 @@ public class QuestRaiseHands : MonoBehaviour
     public QuestHandSource source;
     public TextMesh text;
     public Action action;
+    [Tooltip("主選單有開場演出時：舉手後播開場（開場播完自己進第一關），不直接進關卡")]
+    public MainMenuController menu;
     [TextArea] public string prompt = "把雙手舉到眼前，開始遊戲";
     [Tooltip("兩隻手都要出現幾秒")]
     public float holdSeconds = 1.5f;
@@ -36,6 +38,12 @@ public class QuestRaiseHands : MonoBehaviour
             return;
 
         done = true;
+        if (action == Action.StartGame && menu != null)
+        {
+            text.text = "";
+            menu.StartGame();
+            return;
+        }
         LevelManager levels = LevelManager.Instance;
         if (levels != null && GameManager.Instance != null)
         {
