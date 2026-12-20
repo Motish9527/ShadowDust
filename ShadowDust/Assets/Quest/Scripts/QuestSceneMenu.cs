@@ -5,8 +5,9 @@ using UnityEngine.SceneManagement;
 using UnityEngine.XR.Hands;
 
 /// <summary>
-/// 視野右下角的小選單：用食指尖往前戳「場景」展開，再戳要去的場景就跳過去，幾秒沒動自己收起來。
-/// 選單慢慢跟著頭走，手指靠近時停住，戳的時候不會跑掉。只在 Quest 場景（QuestScenes 產生）裡用。
+/// 右下角的「設定」：用食指尖往前戳展開，裡面可以調麥克風靈敏度（－／＋），也可以戳要去的場景跳過去，幾秒沒動自己收起來。
+/// 進場景時（和頭盔重新對位、重設視角時）放在當下視野的右下角，之後固定在房間裡，不跟著頭轉。
+/// 只在 Quest 場景（QuestScenes 產生）裡用。
 /// </summary>
 public class QuestSceneMenu : MonoBehaviour
 {
@@ -27,24 +28,27 @@ public class QuestSceneMenu : MonoBehaviour
     public Font font;
     public Entry[] entries;
 
-    [Tooltip("相對頭的位置（真實公尺）：右、下、前")]
+    [Tooltip("放的位置，相對進場景時的頭（真實公尺）：右、下、前")]
     public Vector3 offset = new Vector3(0.17f, -0.17f, 0.42f);
-    [Tooltip("跟著頭移動的快慢")]
-    public float follow = 3f;
-    [Tooltip("指尖離選單多近就停住不跟（真實公尺）")]
-    public float holdDistance = 0.15f;
     public Vector2 buttonSize = new Vector2(0.075f, 0.03f);
     public float gap = 0.006f;
     [Tooltip("展開後幾秒沒動就收起來")]
-    public float collapseAfter = 6f;
+    public float collapseAfter = 8f;
+
+    // 按鈕編號：0 設定開關、1 －、2 靈敏度數字、3 ＋、4.. 場景
+    public const int ToggleIndex = 0, MinusIndex = 1, ValueIndex = 2, PlusIndex = 3, FirstScene = 4;
 
     static readonly Color Idle = new Color(0.08f, 0.06f, 0.05f, 0.72f);
     static readonly Color Current = new Color(0.45f, 0.3f, 0.12f, 0.85f);
     static readonly Color Pressed = new Color(0.9f, 0.6f, 0.2f, 0.95f);
+    static readonly Color Meter = new Color(1f, 0.7f, 0.25f, 0.95f);
 
-    private Transform[] buttons;      // 0 = 「場景」開關，1.. = entries
+    private Transform[] buttons;
     private Renderer[] backs;
     private TextMesh[] labels;
+    private Vector2[] sizes;
+    private Transform meter;
+    private QuestFogBlow blow;
     private readonly Vector3[] lastTip = new Vector3[3];
     private readonly bool[] hadTip = new bool[3];
     private bool open;
@@ -52,6 +56,8 @@ public class QuestSceneMenu : MonoBehaviour
     private float flash = -1f;
     private int flashIndex = -1;
     private bool placed;
+    private Vector3 rigPos;
+    private Quaternion rigRot;
     private bool loading;
 
     public bool Open => open;
@@ -59,61 +65,93 @@ public class QuestSceneMenu : MonoBehaviour
     public Transform Button(int i) => buttons[i];
     public TextMesh Label(int i) => labels[i];
     public Renderer Back(int i) => backs[i];
+    public int Placements { get; private set; }
 
     private void Awake()
     {
-        int n = entries.Length + 1;
+        int n = FirstScene + entries.Length;
         buttons = new Transform[n];
         backs = new Renderer[n];
         labels = new TextMesh[n];
+        sizes = new Vector2[n];
+        float row = buttonSize.y + gap;
+        float side = 0.024f, middle = 0.066f, half = (middle + side) * 0.5f + 0.003f;
+        Make(ToggleIndex, "設定", Vector2.zero, buttonSize);
+        Make(MinusIndex, "－", new Vector2(-half, row), new Vector2(side, buttonSize.y));
+        Make(ValueIndex, "", new Vector2(0f, row), new Vector2(middle, buttonSize.y));
+        Make(PlusIndex, "＋", new Vector2(half, row), new Vector2(side, buttonSize.y));
         string current = SceneManager.GetActiveScene().name;
-        for (int i = 0; i < n; i++)
+        for (int k = 0; k < entries.Length; k++)
         {
-            string label = i == 0 ? "場景" : entries[i - 1].label;
-            var button = new GameObject("按鈕 " + label).transform;
-            button.SetParent(transform, false);
-            // 開關在最下面，展開的場景往上排
-            button.localPosition = new Vector3(0f, i * (buttonSize.y + gap), 0f);
-
-            var back = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            Destroy(back.GetComponent<Collider>());
-            back.name = "底";
-            back.transform.SetParent(button, false);
-            back.transform.localScale = new Vector3(buttonSize.x, buttonSize.y, 1f);
-            var r = back.GetComponent<MeshRenderer>();
-            r.sharedMaterial = panelMaterial;
-            r.shadowCastingMode = ShadowCastingMode.Off;
-            r.receiveShadows = false;
-
-            var textGo = new GameObject("字");
-            textGo.transform.SetParent(button, false);
-            textGo.transform.localPosition = new Vector3(0f, 0f, -0.002f);
-            var text = textGo.AddComponent<TextMesh>();
-            text.font = font;
-            textGo.GetComponent<MeshRenderer>().sharedMaterial = font.material;
-            textGo.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-            text.anchor = TextAnchor.MiddleCenter;
-            text.alignment = TextAlignment.Center;
-            text.fontSize = 64;
-            text.characterSize = 0.0024f;
-            text.color = Color.white;
-            text.text = label;
-
-            buttons[i] = button;
-            backs[i] = r;
-            labels[i] = text;
-            button.gameObject.SetActive(i == 0);
+            string label = entries[k].scene == current ? "● " + entries[k].label : entries[k].label;
+            Make(FirstScene + k, label, new Vector2(0f, (2 + k) * row), buttonSize);
         }
-        for (int i = 1; i < n; i++)
-            if (entries[i - 1].scene == current) labels[i].text = "● " + entries[i - 1].label;
-        Paint();
+
+        // 靈敏度數字下面的音量條：吹氣時看得到現在吹多大
+        var bar = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        Destroy(bar.GetComponent<Collider>());
+        bar.name = "音量";
+        meter = bar.transform;
+        meter.SetParent(buttons[ValueIndex], false);
+        var mr = bar.GetComponent<MeshRenderer>();
+        mr.sharedMaterial = panelMaterial;
+        mr.shadowCastingMode = ShadowCastingMode.Off;
+        mr.receiveShadows = false;
+        var block = new MaterialPropertyBlock();
+        block.SetColor("_Color", Meter);
+        mr.SetPropertyBlock(block);
+        meter.gameObject.SetActive(false);
+
+        blow = FindAnyObjectByType<QuestFogBlow>();
+        ShowValue();
+        SetOpen(false);
+    }
+
+    private void Make(int i, string label, Vector2 at, Vector2 size)
+    {
+        var button = new GameObject("按鈕 " + (label == "" ? "靈敏度" : label)).transform;
+        button.SetParent(transform, false);
+        button.localPosition = at;
+
+        var back = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        Destroy(back.GetComponent<Collider>());
+        back.name = "底";
+        back.transform.SetParent(button, false);
+        back.transform.localScale = new Vector3(size.x, size.y, 1f);
+        var r = back.GetComponent<MeshRenderer>();
+        r.sharedMaterial = panelMaterial;
+        r.shadowCastingMode = ShadowCastingMode.Off;
+        r.receiveShadows = false;
+
+        var textGo = new GameObject("字");
+        textGo.transform.SetParent(button, false);
+        textGo.transform.localPosition = new Vector3(0f, 0f, -0.002f);
+        var text = textGo.AddComponent<TextMesh>();
+        text.font = font;
+        var tr = textGo.GetComponent<MeshRenderer>();
+        tr.sharedMaterial = font.material;
+        tr.shadowCastingMode = ShadowCastingMode.Off;
+        text.anchor = TextAnchor.MiddleCenter;
+        text.alignment = TextAlignment.Center;
+        text.fontSize = 64;
+        text.characterSize = 0.0024f;
+        text.color = Color.white;
+        text.text = label;
+
+        buttons[i] = button;
+        backs[i] = r;
+        labels[i] = text;
+        sizes[i] = size;
     }
 
     private void LateUpdate()
     {
         if (head == null)
             return;
-        Follow();
+        // 頭盔對位（進場景 0.5 秒後、重設視角時）會移動整個頭盔架，這時重新放到視野右下角；其他時候固定不動
+        var rig = head.parent;
+        if (!placed || (rig != null && (rig.position != rigPos || rig.rotation != rigRot)))
+            Place();
 
         for (int h = 0; h < 2; h++)
         {
@@ -126,6 +164,7 @@ public class QuestSceneMenu : MonoBehaviour
         {
             idle += Time.unscaledDeltaTime;
             if (idle > collapseAfter) SetOpen(false);
+            UpdateMeter();
         }
         if (flash >= 0f)
         {
@@ -134,39 +173,22 @@ public class QuestSceneMenu : MonoBehaviour
         }
     }
 
-    /// <summary>跟著頭走；任何一隻手的指尖靠近選單時停住。</summary>
-    private void Follow()
+    /// <summary>放在現在視野的右下角（只看頭的水平方向，低頭也不會歪掉），面向眼睛，之後固定在房間裡。</summary>
+    public void Place()
     {
         float s = head.lossyScale.x;
         transform.localScale = Vector3.one * s;
-        Vector3 target = head.TransformPoint(offset);
-        Quaternion facing = Quaternion.LookRotation(target - head.position, head.up);
-        if (!placed)
-        {
-            transform.SetPositionAndRotation(target, facing);
-            placed = true;
-            return;
-        }
-        if (FingerNear())
-            return;
-        float k = 1f - Mathf.Exp(-follow * Time.unscaledDeltaTime);
-        transform.SetPositionAndRotation(Vector3.Lerp(transform.position, target, k), Quaternion.Slerp(transform.rotation, facing, k));
-    }
-
-    private bool FingerNear()
-    {
-        if (source == null) return false;
-        float top = open ? (buttons.Length - 1) * (buttonSize.y + gap) : 0f;
-        for (int h = 0; h < 2; h++)
-        {
-            var hand = source.GetHand(h == 0);
-            if (hand == null) continue;
-            Vector3 p = transform.InverseTransformPoint(hand.World(XRHandJointID.IndexTip));
-            if (Mathf.Abs(p.x) < buttonSize.x * 0.5f + holdDistance && p.y > -holdDistance && p.y < top + holdDistance
-                && p.z > -holdDistance && p.z < 0.05f)
-                return true;
-        }
-        return false;
+        Vector3 flat = Vector3.ProjectOnPlane(head.forward, Vector3.up);
+        if (flat.sqrMagnitude < 1e-4f) flat = Vector3.ProjectOnPlane(-head.up, Vector3.up);
+        if (flat.sqrMagnitude < 1e-4f) flat = Vector3.forward;
+        Quaternion yaw = Quaternion.LookRotation(flat.normalized, Vector3.up);
+        Vector3 target = head.position + yaw * (offset * s);
+        transform.SetPositionAndRotation(target, Quaternion.LookRotation(target - head.position, Vector3.up));
+        placed = true;
+        Placements++;
+        var rig = head.parent;
+        if (rig != null) { rigPos = rig.position; rigRot = rig.rotation; }
+        for (int i = 0; i < hadTip.Length; i++) hadTip[i] = false; // 換位置後上一格的指尖位置不算數
     }
 
     /// <summary>
@@ -185,9 +207,9 @@ public class QuestSceneMenu : MonoBehaviour
 
         for (int i = 0; i < buttons.Length; i++)
         {
-            if (!buttons[i].gameObject.activeSelf) continue;
+            if (i == ValueIndex || !buttons[i].gameObject.activeSelf) continue;
             Vector3 c = buttons[i].localPosition;
-            if (Mathf.Abs(now.x - c.x) <= buttonSize.x * 0.5f && Mathf.Abs(now.y - c.y) <= buttonSize.y * 0.5f)
+            if (Mathf.Abs(now.x - c.x) <= sizes[i].x * 0.5f && Mathf.Abs(now.y - c.y) <= sizes[i].y * 0.5f)
             {
                 Press(i);
                 return i;
@@ -196,19 +218,37 @@ public class QuestSceneMenu : MonoBehaviour
         return -1;
     }
 
-    /// <summary>0 = 展開或收起，其他 = 跳到 entries[i - 1]。</summary>
+    /// <summary>0 = 展開或收起，1／3 = 靈敏度減／加，4.. = 跳到 entries[i - 4]。</summary>
     public void Press(int i)
     {
         flashIndex = i;
         flash = 0.15f;
         idle = 0f;
-        if (i == 0)
+        if (i == ToggleIndex) { SetOpen(!open); return; }
+        if (i == MinusIndex || i == PlusIndex)
         {
-            SetOpen(!open);
+            QuestMicSensitivity.Value += i == PlusIndex ? 1 : -1;
+            Debug.Log($"[QuestSceneMenu] 麥克風靈敏度 {QuestMicSensitivity.Value}");
+            ShowValue();
+            Paint();
             return;
         }
+        if (i < FirstScene) return;
         Paint();
-        Go(entries[i - 1]);
+        Go(entries[i - FirstScene]);
+    }
+
+    private void ShowValue() => labels[ValueIndex].text = $"靈敏度 {QuestMicSensitivity.Value}";
+
+    private void UpdateMeter()
+    {
+        bool show = blow != null && !blow.UsingFallback && blow.mic != null && blow.mic.Running;
+        meter.gameObject.SetActive(show);
+        if (!show) return;
+        float w = sizes[ValueIndex].x - 0.006f;
+        float v = Mathf.Clamp01(blow.Breath);
+        meter.localScale = new Vector3(Mathf.Max(0.0005f, w * v), 0.003f, 1f);
+        meter.localPosition = new Vector3(-w * 0.5f + w * v * 0.5f, -sizes[ValueIndex].y * 0.5f + 0.003f, -0.001f);
     }
 
     private void SetOpen(bool value)
@@ -216,7 +256,7 @@ public class QuestSceneMenu : MonoBehaviour
         open = value;
         idle = 0f;
         for (int i = 1; i < buttons.Length; i++) buttons[i].gameObject.SetActive(open);
-        labels[0].text = open ? "收起" : "場景";
+        labels[ToggleIndex].text = open ? "收起" : "設定";
         Paint();
     }
 
@@ -226,7 +266,8 @@ public class QuestSceneMenu : MonoBehaviour
         var block = new MaterialPropertyBlock();
         for (int i = 0; i < backs.Length; i++)
         {
-            Color c = i == flashIndex ? Pressed : i > 0 && entries[i - 1].scene == current ? Current : Idle;
+            bool here = i >= FirstScene && entries[i - FirstScene].scene == current;
+            Color c = i == flashIndex ? Pressed : here ? Current : Idle;
             block.SetColor("_Color", c);
             backs[i].SetPropertyBlock(block);
         }

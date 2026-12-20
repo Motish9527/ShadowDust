@@ -300,13 +300,13 @@ namespace ShadowDust.EditorTools
                 else { e.kind = QuestSceneMenu.Kind.Level; e.levelIndex = level; e.label = "第" + "一二三四五六七八九"[Mathf.Min(level, 8)] + "關"; level++; }
                 entries.Add(e);
             }
-            var menu = new GameObject("Quest Scene Menu（右下角選場景）").AddComponent<QuestSceneMenu>();
+            var menu = new GameObject("Quest Settings（右下角設定：靈敏度＋選場景）").AddComponent<QuestSceneMenu>();
             menu.source = source;
             menu.head = cam.transform;
             menu.panelMaterial = mat;
             menu.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             menu.entries = entries.ToArray();
-            Log(path, "右下角加上選場景的小按鈕：" + string.Join("、", entries.Select(e => e.label)));
+            Log(path, "右下角加上設定：麥克風靈敏度、選場景 " + string.Join("、", entries.Select(e => e.label)));
         }
 
         static TextMesh MakeText(string name, Vector3 position, Quaternion rotation, float size, Color color)

@@ -140,11 +140,11 @@ public class QuestFogBlow : MonoBehaviour
         Debug.LogWarning($"[QuestFogBlow] {Mode}");
     }
 
-    /// <summary>麥克風讀數換成 0～1 的強度：dB 直線對應，像講話的壓低但不歸零。</summary>
+    /// <summary>麥克風讀數換成 0～1 的強度：dB 直線對應，像講話的壓低但不歸零。門檻跟著右下角設定的靈敏度調。</summary>
     private float MicLevel()
     {
         if (mic == null || !mic.Running) return 0f;
-        float above = mic.Db - mic.NoiseFloorDb - onsetDb;
+        float above = mic.Db - mic.NoiseFloorDb - Mathf.Max(0.5f, onsetDb + QuestMicSensitivity.OnsetShiftDb);
         float level = Mathf.Clamp01(above / Mathf.Max(1f, rangeDb));
         float t = Mathf.Clamp01((mic.Flatness - flatness.x) / Mathf.Max(1e-3f, flatness.y - flatness.x));
         float blowLike = t * t * (3f - 2f * t);
@@ -180,7 +180,7 @@ public class QuestFogBlow : MonoBehaviour
             else
             {
                 Level = simulatedBlow >= 0f ? simulatedBlow : MicLevel();
-                target = Mathf.Clamp01(Level * gain);
+                target = Mathf.Clamp01(Level * gain * QuestMicSensitivity.GainScale);
             }
         }
         else Level = 0f;
@@ -254,7 +254,7 @@ public class QuestFogBlow : MonoBehaviour
         {
             nextLog = Time.time + 0.2f;
             csv.Flush();
-            Debug.Log($"[QuestFogBlow] 音量 {mic.Db:0} dB，環境 {mic.NoiseFloorDb:0} dB，平坦度 {mic.Flatness:0.00}，強度 {Level:0.00}，氣息 {Breath:0.00}，霧 {fog.Density:0.00}");
+            Debug.Log($"[QuestFogBlow] 靈敏度 {QuestMicSensitivity.Value}，音量 {mic.Db:0} dB，環境 {mic.NoiseFloorDb:0} dB，平坦度 {mic.Flatness:0.00}，強度 {Level:0.00}，氣息 {Breath:0.00}，霧 {fog.Density:0.00}");
         }
     }
 

@@ -39,6 +39,7 @@ public class QuestFlowTest : MonoBehaviour
     private IEnumerator Start()
     {
         Directory.CreateDirectory(dir);
+        QuestMicSensitivity.Value = QuestMicSensitivity.Default; // Mac 上 PlayerPrefs 會留到下一次，從預設開始
         yield return new WaitForSeconds(1f);
         var rig = One<QuestRig>();
         Check("主選單：相機在頭盔架裡", rig != null && Camera.main != null && Camera.main.transform.parent == rig.transform, rig == null ? "沒有 QuestRig" : Camera.main.transform.parent?.name);
@@ -147,7 +148,7 @@ public class QuestFlowTest : MonoBehaviour
         yield return Shot(level.ToLower());
     }
 
-    /// <summary>右下角選場景：在視野右下、用指尖從前面戳下去會展開，字放得進按鈕，戳第二關就跳過去。</summary>
+    /// <summary>右下角設定：在視野右下、轉頭不會跟著走、戳開後可以調麥克風靈敏度、字放得進按鈕、戳第二關就跳過去。</summary>
     private IEnumerator SceneMenu()
     {
         // 雙手還舉著，先關掉舉手開始，免得又自己進 Level001
@@ -155,16 +156,35 @@ public class QuestFlowTest : MonoBehaviour
         if (raise != null) raise.enabled = false;
         yield return new WaitForSeconds(1f);
         var menu = One<QuestSceneMenu>();
-        if (menu == null) { Check("右下角選場景：選單存在", false, "沒有 QuestSceneMenu"); yield break; }
+        if (menu == null) { Check("右下角設定：選單存在", false, "沒有 QuestSceneMenu"); yield break; }
         Vector3 v = Camera.main.WorldToViewportPoint(menu.Button(0).position);
-        Check("右下角選場景：按鈕在視野右下角", v.z > 0f && v.x > 0.6f && v.x < 0.98f && v.y > 0.02f && v.y < 0.4f, $"畫面位置 ({v.x:0.00}, {v.y:0.00})，距離 {v.z:0.00}");
+        Check("右下角設定：按鈕在視野右下角，寫「設定」", v.z > 0f && v.x > 0.6f && v.x < 0.98f && v.y > 0.02f && v.y < 0.4f && menu.Label(0).text == "設定",
+            $"畫面位置 ({v.x:0.00}, {v.y:0.00})，距離 {v.z:0.00}，字「{menu.Label(0).text}」");
+
+        // 轉頭 40 度、低頭 20 度，設定要留在原地
+        var cam = Camera.main.transform;
+        Quaternion keep = cam.localRotation;
+        Vector3 before = menu.transform.position;
+        int placements = menu.Placements;
+        for (float t = 0f; t < 0.6f; t += Time.unscaledDeltaTime)
+        {
+            cam.localRotation = keep * Quaternion.Euler(20f, 40f, 0f);
+            yield return null;
+        }
+        float moved = Vector3.Distance(before, menu.transform.position);
+        Vector3 turned = Camera.main.WorldToViewportPoint(menu.Button(0).position);
+        Check("右下角設定：轉頭不會跟著轉", moved < 1e-4f && menu.Placements == placements,
+            $"移動 {moved * 100f:0.000} cm，轉頭後畫面位置 ({turned.x:0.00}, {turned.y:0.00})");
+        cam.localRotation = keep;
+        yield return null;
 
         // 指尖從按鈕前面 2 公分戳到後面 0.5 公分
         Vector3 Front(int i, float z) => menu.Button(i).TransformPoint(new Vector3(0f, 0f, z));
-        menu.Poke(2, Front(0, -0.02f));
-        int hit = menu.Poke(2, Front(0, 0.005f));
+        int Tap(int i) { menu.Poke(2, Front(i, -0.02f)); return menu.Poke(2, Front(i, 0.005f)); }
+        int hit = Tap(QuestSceneMenu.ToggleIndex);
         yield return null;
-        Check("右下角選場景：戳「場景」展開", hit == 0 && menu.Open && menu.Count == 6, $"按到 {hit}，展開 {menu.Open}，共 {menu.Count} 顆");
+        int scenes = menu.Count - QuestSceneMenu.FirstScene;
+        Check("右下角設定：戳「設定」展開", hit == 0 && menu.Open && scenes == 5 && menu.Label(0).text == "收起", $"按到 {hit}，展開 {menu.Open}，場景 {scenes} 個");
         bool fit = true;
         string sizes = "";
         for (int i = 0; i < menu.Count; i++)
@@ -172,19 +192,38 @@ public class QuestFlowTest : MonoBehaviour
             Bounds t = menu.Label(i).GetComponent<Renderer>().bounds, b = menu.Back(i).bounds;
             Vector3 tl = menu.Button(i).InverseTransformVector(t.size), bl = menu.Button(i).InverseTransformVector(b.size);
             fit &= Mathf.Abs(tl.x) < Mathf.Abs(bl.x) && Mathf.Abs(tl.y) < Mathf.Abs(bl.y);
-            sizes += $"{menu.Label(i).text} {Mathf.Abs(tl.x) * 100f:0.0}x{Mathf.Abs(tl.y) * 100f:0.0}cm ";
+            sizes += $"{menu.Label(i).text} {Mathf.Abs(tl.x) * 100f:0.0}/{Mathf.Abs(bl.x) * 100f:0.0}cm ";
         }
-        Check("右下角選場景：每個字都在按鈕裡", fit, sizes);
+        Check("右下角設定：每個字都在按鈕裡", fit, sizes);
+
+        // 麥克風靈敏度：＋ 一次變 6，－ 兩次變 4，會存起來
+        int start = QuestMicSensitivity.Value;
+        int plus = Tap(QuestSceneMenu.PlusIndex);
+        int afterPlus = QuestMicSensitivity.Value;
+        string plusLabel = menu.Label(QuestSceneMenu.ValueIndex).text;
+        Tap(QuestSceneMenu.MinusIndex);
+        Tap(QuestSceneMenu.MinusIndex);
+        int afterMinus = QuestMicSensitivity.Value;
+        Check("右下角設定：＋／－ 調麥克風靈敏度", start == 5 && plus == QuestSceneMenu.PlusIndex && afterPlus == 6 && plusLabel == "靈敏度 6" && afterMinus == 4
+            && PlayerPrefs.GetInt("QuestMicSensitivity", -1) == 4 && menu.Label(QuestSceneMenu.ValueIndex).text == "靈敏度 4",
+            $"{start} → ＋ {afterPlus}（{plusLabel}）→ －－ {afterMinus}（{menu.Label(QuestSceneMenu.ValueIndex).text}）");
+        QuestMicSensitivity.Value = 8;
+        float g8 = QuestMicSensitivity.GainScale, o8 = QuestMicSensitivity.OnsetShiftDb;
+        QuestMicSensitivity.Value = 2;
+        float g2 = QuestMicSensitivity.GainScale;
+        QuestMicSensitivity.Value = QuestMicSensitivity.Default;
+        Check("右下角設定：靈敏度越高吹氣越容易推動霧", g8 > 1.8f && o8 < 0f && g2 < 0.6f, $"8 格強度 x{g8:0.00}、門檻 {o8:0.0} dB；2 格強度 x{g2:0.00}");
+
         // 從旁邊滑過去不算按
-        menu.Poke(2, menu.Button(3).TransformPoint(new Vector3(0.2f, 0f, 0.01f)));
-        int slide = menu.Poke(2, Front(3, 0.01f));
-        Check("右下角選場景：手從旁邊滑過去不會按到", slide == -1 && SceneManager.GetActiveScene().name == "00. MainMenu", $"按到 {slide}");
+        int second = QuestSceneMenu.FirstScene + 2;
+        menu.Poke(2, menu.Button(second).TransformPoint(new Vector3(0.2f, 0f, 0.01f)));
+        int slide = menu.Poke(2, Front(second, 0.01f));
+        Check("右下角設定：手從旁邊滑過去不會按到", slide == -1 && SceneManager.GetActiveScene().name == "00. MainMenu", $"按到 {slide}");
         yield return Shot("05_scene_menu");
 
-        menu.Poke(2, Front(3, -0.02f));
-        menu.Poke(2, Front(3, 0.005f));
-        yield return WaitScene("Level002", 5f, "右下角選場景：戳「第二關」跳到 Level002");
-        Check("右下角選場景：跳關後關卡順序接得上", LevelManager.Instance != null && LevelManager.Instance.CurrentLevelIndex == 1,
+        Tap(second);
+        yield return WaitScene("Level002", 5f, "右下角設定：戳「第二關」跳到 Level002");
+        Check("右下角設定：跳關後關卡順序接得上", LevelManager.Instance != null && LevelManager.Instance.CurrentLevelIndex == 1,
             LevelManager.Instance == null ? "沒有 LevelManager" : "CurrentLevelIndex " + LevelManager.Instance.CurrentLevelIndex);
         yield return new WaitForSeconds(1f);
         yield return Shot("05_scene_menu_level002");
