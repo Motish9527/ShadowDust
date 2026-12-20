@@ -128,16 +128,17 @@ namespace ShadowDust.EditorTools
         }
     }
 
-    /// <summary>APK 打包前檢查權限：一定要有手部追蹤，拿掉吹灰塵才用得到的麥克風。</summary>
+    /// <summary>APK 打包前檢查權限：一定要有手部追蹤與麥克風（Level003 對著頭盔吹氣吹霧），拿掉用不到的。</summary>
     class QuestManifest : IPostGenerateGradleAndroidProject
     {
         static readonly XNamespace Android = "http://schemas.android.com/apk/res/android";
         static readonly string[] Unused =
         {
-            "android.permission.RECORD_AUDIO",
             "android.permission.MODIFY_AUDIO_SETTINGS",
             "android.permission.BLUETOOTH",
         };
+
+        const string MicPermission = "android.permission.RECORD_AUDIO";
 
         public int callbackOrder => 100; // 排在 XR Hands（10）寫完之後
 
@@ -149,6 +150,8 @@ namespace ShadowDust.EditorTools
             if (permissions.All(p => (string)p.Attribute(Android + "name") != "com.oculus.permission.HAND_TRACKING"))
                 throw new BuildFailedException("APK 沒有手部追蹤權限，頭盔會抓不到手。檢查 OpenXR 的 Hand Tracking Subsystem 有沒有開");
             permissions.Where(p => Unused.Contains((string)p.Attribute(Android + "name"))).Remove();
+            if (permissions.All(p => (string)p.Attribute(Android + "name") != MicPermission))
+                doc.Root.AddFirst(new XElement("uses-permission", new XAttribute(Android + "name", MicPermission)));
             doc.Save(file);
         }
     }

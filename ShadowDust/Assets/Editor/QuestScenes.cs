@@ -15,7 +15,7 @@ namespace ShadowDust.EditorTools
     ///
     /// 每個場景：相機放進頭盔架（QuestRig），拿掉鍵盤移動相機、F1/F2 換場景。
     /// 有手影的關卡：拿掉 MediaPipe 和鏡頭版的綁骨手，換成頭盔原生的手，關卡程式改接 QuestHandSource；
-    /// 過關文字寫到牆上；Level003 自動吹霧、被觸手抓住幾秒後自動掙脫（頭盔裡沒有鍵盤）。
+    /// 過關文字寫到牆上；Level003 對著頭盔麥克風吹氣吹霧、被觸手抓住幾秒後自動掙脫（頭盔裡沒有鍵盤）。
     /// 主選單和結局：舉起雙手開始遊戲、回到主選單。
     /// </summary>
     public static class QuestScenes
@@ -201,7 +201,12 @@ namespace ShadowDust.EditorTools
                 blow.level = level03;
                 blow.fog = One<FogController>();
                 blow.hands = One<HandGestureDetector>();
-                Log(path, "加上自動吹霧");
+                blow.hint = hint;
+                var micSettings = AssetDatabase.LoadAssetAtPath<ShadowDust.DustBox.DustBoxSettings>("Assets/DustBox/Settings/DustBoxSettings.asset");
+                if (micSettings == null) throw new System.Exception("找不到 Assets/DustBox/Settings/DustBoxSettings.asset，吹氣偵測要用");
+                blow.mic = level03.gameObject.AddComponent<ShadowDust.DustBox.MicBlowDetector>();
+                blow.mic.settings = micSettings;
+                Log(path, "加上對著頭盔吹氣吹霧（麥克風，沒權限時看到手自動吹）");
             }
             var attack = One<ShadowAttackController>();
             if (attack != null)

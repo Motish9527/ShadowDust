@@ -75,9 +75,17 @@ public class QuestFlowTest : MonoBehaviour
 
         yield return LevelChecks("Level003");
         var level03 = One<Level03Controller>();
+        var blow = One<QuestFogBlow>();
+        yield return new WaitForSeconds(blow.delay + 1.5f);
+        var hintText = One<QuestHint>().text.text;
+        Check("Level003：不吹氣霧不會散，牆上提示吹氣", level03.State == Level03State.Fogged && hintText == blow.blowHelp && blow.mic != null,
+            $"{level03.State}，霧 {One<FogController>().Density:0.00}，提示「{hintText.Replace("\n", " ")}」，{blow.Mode}");
+        yield return Shot("03_level003_blow_hint");
+        blow.simulatedBlow = 1f; // 代替對著麥克風吹氣
         float t = 0f;
         while (level03.State == Level03State.Fogged && t < 10f) { t += Time.deltaTime; yield return null; }
-        Check("Level003：霧自己吹散，看到壁畫", level03.State != Level03State.Fogged, $"{t:0.0} 秒後 {level03.State}，霧 {One<FogController>().Density:0.00}");
+        blow.simulatedBlow = 0f;
+        Check("Level003：吹氣後霧散開，看到壁畫", level03.State != Level03State.Fogged, $"{t:0.0} 秒後 {level03.State}，霧 {One<FogController>().Density:0.00}");
         yield return Shot("03_level003_mural");
         One<LevelCompletion>().Complete();
         yield return new WaitForSeconds(0.5f);
