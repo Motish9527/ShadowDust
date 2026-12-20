@@ -98,7 +98,7 @@ Shader "ShadowDust/Wall Fog Quest"
 
                 // 氣流把霧往外推：取樣位置往吹氣點回拉，看起來就是霧往外流；越近推得越多，再加一點旋轉
                 float2 swirl = float2(-dir.y, dir.x);
-                float2 offset = dir * _Push * (0.35 + 0.65 * near) + swirl * _Push * 0.15 * near;
+                float2 offset = (dir * _Push * (0.35 + 0.65 * near) + swirl * _Push * 0.15 * near) * smoothstep(0, 0.6, dist);
                 float2 p = (i.world - offset) * _Scale;
 
                 float warp = fbm(p + float2(_Flow * 0.4, -_Flow * 0.2));
