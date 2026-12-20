@@ -47,6 +47,20 @@ namespace ShadowDust.ShadowCubes
         [Tooltip("燈離牆最遠和最近的 z")]
         public Vector2 lightZRange = new Vector2(-16f, -9.6f);
 
+        [Header("Quest 3")]
+        [Tooltip("戴上頭盔時眼睛在房間裡的位置；手要在燈和牆之間")]
+        public Vector3 questHeadPosition = new Vector3(0f, 0.6f, -12f);
+        [Tooltip("拇指尖和食指尖靠近到這個距離算捏住（公尺，真實大小）")]
+        public float pinchStartDistance = 0.02f;
+        [Tooltip("捏住之後，分開超過這個距離才算放開")]
+        public float pinchEndDistance = 0.035f;
+        [Tooltip("兩隻手都捏住這麼久才開始移動燈，避免比手影時誤觸（秒）")]
+        public float lightGrabDelay = 0.25f;
+        [Tooltip("手移動 1，燈移動幾倍")]
+        public float lightGrabGain = 2f;
+        [Tooltip("燈左右、上下可以離中心多遠")]
+        public Vector2 lightXYLimit = new Vector2(7f, 4f);
+
         [Header("影子碰撞體")]
         [Tooltip("影子切成幾欄來建碰撞方塊，越多越貼合但越慢")]
         public int colliderColumns = 96;

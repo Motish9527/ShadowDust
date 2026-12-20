@@ -26,4 +26,6 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/01. Scenes/Ending.unity
     guid: fca772dac916a174583f7e3bf686430c
-  m_configObjects: {}
+  m_configObjects:
+    com.unity.xr.management.loader_settings: {fileID: 11400000, guid: 142fb1bcc244d4dcebf8c1fee017773c, type: 2}
+    com.unity.xr.openxr.settings4: {fileID: 11400000, guid: 1dbb49f13bac4485b8db5d93a31e63bf, type: 2}

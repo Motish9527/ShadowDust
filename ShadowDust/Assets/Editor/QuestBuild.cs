@@ -1,0 +1,155 @@
+using System.IO;
+using System.Linq;
+using System.Xml.Linq;
+using UnityEditor;
+using UnityEditor.Android;
+using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
+using UnityEditor.XR.Management;
+using UnityEditor.XR.Management.Metadata;
+using UnityEditor.XR.OpenXR.Features;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.XR.Hands.OpenXR;
+using UnityEngine.XR.Management;
+using UnityEngine.XR.OpenXR.Features.Interactions;
+using UnityEngine.XR.OpenXR.Features.Meta;
+using UnityEngine.XR.OpenXR.Features.MetaQuestSupport;
+
+namespace ShadowDust.EditorTools
+{
+    /// <summary>
+    /// Quest 3 版的設定與輸出。選單 ShadowDust 裡可以按，也可以用命令列 -executeMethod 執行。
+    /// 需要 Unity 的 Android Build Support（含 SDK、NDK、OpenJDK）。
+    /// </summary>
+    public static class QuestBuild
+    {
+        const string Scene = "Assets/Scenes/ShadowCubesQuest.unity";
+        const string AppId = "com.shadowdust.handshadow";
+        const string GameAppId = "com.shadowdust.jianxi"; // 《間隙》，跟手影原型分開裝，兩個可以同時在頭盔裡
+
+        static readonly string[] Features =
+        {
+            MetaQuestFeature.featureId,
+            HandTracking.featureId2, // XR Hands 的手部追蹤。舊的 featureId 跟微軟的手勢功能撞名，會開錯
+            MetaOpenXRHandMeshData.featureId, // 頭盔原生的手模型
+        };
+
+        [MenuItem("ShadowDust/Quest：套用設定")]
+        public static void Configure() => Configure(AppId);
+
+        static void Configure(string appId)
+        {
+            // 沒裝模組時 OpenXR 不會建立 Android 的功能清單，也不會報錯，要先擋下來
+            if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android, BuildTarget.Android))
+                throw new BuildFailedException("還沒裝 Android Build Support：Unity Hub → Installs → 6000.6.0f1 → Add modules → Android（SDK、NDK、OpenJDK 都要勾）");
+            PlayerSettings.colorSpace = ColorSpace.Linear;
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, appId);
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            PlayerSettings.Android.minSdkVersion = (AndroidSdkVersions)29;
+            PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)34;
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.Vulkan });
+
+            if (!EditorBuildSettings.TryGetConfigObject(XRGeneralSettings.k_SettingsKey, out XRGeneralSettingsPerBuildTarget all) || all == null)
+            {
+                Directory.CreateDirectory("Assets/XR");
+                all = ScriptableObject.CreateInstance<XRGeneralSettingsPerBuildTarget>();
+                AssetDatabase.CreateAsset(all, "Assets/XR/XRGeneralSettingsPerBuildTarget.asset");
+                EditorBuildSettings.AddConfigObject(XRGeneralSettings.k_SettingsKey, all, true);
+            }
+            if (!all.HasManagerSettingsForBuildTarget(BuildTargetGroup.Android))
+                all.CreateDefaultManagerSettingsForBuildTarget(BuildTargetGroup.Android);
+            var manager = all.ManagerSettingsForBuildTarget(BuildTargetGroup.Android);
+            if (!XRPackageMetadataStore.AssignLoader(manager, "UnityEngine.XR.OpenXR.OpenXRLoader", BuildTargetGroup.Android))
+                throw new BuildFailedException("Android 加不上 OpenXR loader");
+
+            FeatureHelpers.RefreshFeatures(BuildTargetGroup.Android);
+            var microsoft = FeatureHelpers.GetFeatureWithIdForBuildTarget(BuildTargetGroup.Android, MicrosoftHandInteraction.featureId);
+            if (microsoft != null)
+            {
+                microsoft.enabled = false;
+                EditorUtility.SetDirty(microsoft);
+            }
+            foreach (var id in Features)
+            {
+                var feature = FeatureHelpers.GetFeatureWithIdForBuildTarget(BuildTargetGroup.Android, id);
+                if (feature == null) throw new BuildFailedException($"找不到 OpenXR 功能 {id}，輸出的 APK 會沒有手部追蹤");
+                feature.enabled = true;
+                EditorUtility.SetDirty(feature);
+                Debug.Log($"[QuestBuild] 開啟 OpenXR 功能：{feature.name}（{feature.GetType().FullName}）");
+            }
+            EditorUtility.SetDirty(manager);
+            EditorUtility.SetDirty(all);
+            AssetDatabase.SaveAssets();
+        }
+
+        [MenuItem("ShadowDust/Quest：輸出手影原型 APK")]
+        public static void BuildApk()
+        {
+            Configure(AppId);
+            Build(BuildTarget.Android, "Build/ShadowCubesQuest.apk", Scene);
+        }
+
+        /// <summary>手影原型的 Mac 執行檔，只給自動測試用（-questtest）。</summary>
+        public static void BuildMacTest() => Build(BuildTarget.StandaloneOSX, "Build/QuestTest.app", Scene);
+
+        [MenuItem("ShadowDust/Quest：輸出《間隙》APK")]
+        public static void BuildGameApk()
+        {
+            QuestScenes.Generate();
+            Configure(GameAppId);
+            Build(BuildTarget.Android, "Build/JianxiQuest.apk", QuestScenes.Paths);
+        }
+
+        /// <summary>《間隙》Quest 版的 Mac 執行檔，只給自動測試用（-questflowtest）。</summary>
+        public static void BuildGameMacTest()
+        {
+            QuestScenes.Generate();
+            Build(BuildTarget.StandaloneOSX, "Build/JianxiQuestTest.app", QuestScenes.Paths);
+        }
+
+        static void Build(BuildTarget target, string path, params string[] scenes)
+        {
+            // OpenXR 的設定檔要在開始輸出前就存在，不然第一次輸出一定失敗
+            FeatureHelpers.RefreshFeatures(BuildPipeline.GetBuildTargetGroup(target));
+            AssetDatabase.SaveAssets();
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = scenes,
+                target = target,
+                targetGroup = BuildPipeline.GetBuildTargetGroup(target),
+                locationPathName = path,
+            });
+            if (report.summary.result != BuildResult.Succeeded)
+                throw new BuildFailedException($"{target} 輸出失敗：{report.summary.totalErrors} 個錯誤");
+            Debug.Log($"[QuestBuild] 輸出完成 {Path.GetFullPath(path)}（{report.summary.totalSize / 1048576f:0.0} MB）");
+        }
+    }
+
+    /// <summary>APK 打包前檢查權限：一定要有手部追蹤，拿掉吹灰塵才用得到的麥克風。</summary>
+    class QuestManifest : IPostGenerateGradleAndroidProject
+    {
+        static readonly XNamespace Android = "http://schemas.android.com/apk/res/android";
+        static readonly string[] Unused =
+        {
+            "android.permission.RECORD_AUDIO",
+            "android.permission.MODIFY_AUDIO_SETTINGS",
+            "android.permission.BLUETOOTH",
+        };
+
+        public int callbackOrder => 100; // 排在 XR Hands（10）寫完之後
+
+        public void OnPostGenerateGradleAndroidProject(string path)
+        {
+            var file = Path.Combine(path, "src/main/AndroidManifest.xml");
+            var doc = XDocument.Load(file);
+            var permissions = doc.Root.Elements("uses-permission").ToList();
+            if (permissions.All(p => (string)p.Attribute(Android + "name") != "com.oculus.permission.HAND_TRACKING"))
+                throw new BuildFailedException("APK 沒有手部追蹤權限，頭盔會抓不到手。檢查 OpenXR 的 Hand Tracking Subsystem 有沒有開");
+            permissions.Where(p => Unused.Contains((string)p.Attribute(Android + "name"))).Remove();
+            doc.Save(file);
+        }
+    }
+}

@@ -9,7 +9,8 @@ using ShadowDust.ShadowCubes;
 public class ShadowPinchInteractor : MonoBehaviour
 {
     [Header("Hand Tracking")]
-    public MediaPipeHandSource handSource;
+    [Tooltip("鏡頭版放 MediaPipeHandSource，Quest 版放 QuestHandSource")]
+    public HandTracker handSource;
 
     [Header("Pinch Detection")]
     public float pinchThreshold = 0.35f;
@@ -69,7 +70,7 @@ public class ShadowPinchInteractor : MonoBehaviour
 
     private void UpdateHand(HandGrab grab, HandGrab otherGrab)
     {
-        TrackedHand hand = handSource.GetHand(grab.isLeft);
+        IHandPose hand = handSource.GetPose(grab.isLeft);
 
         if (hand == null)
         {
@@ -92,11 +93,11 @@ public class ShadowPinchInteractor : MonoBehaviour
             return;
         }
 
-        Vector3 thumb = hand.joints[4];
-        Vector3 index = hand.joints[8];
+        Vector3 thumb = hand.ThumbTip();
+        Vector3 index = hand.IndexTip();
         Vector3 pinchPoint = (thumb + index) * 0.5f;
 
-        float handSize = Vector3.Distance(hand.joints[0], hand.joints[9]);
+        float handSize = Vector3.Distance(hand.Wrist, hand.MiddleKnuckle());
         if (handSize < 0.0001f) return;
 
         float pinchRatio = Vector3.Distance(thumb, index) / handSize;

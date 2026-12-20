@@ -12,12 +12,9 @@ namespace ShadowDust.ShadowCubes
     /// 骨頭照名稱找：{L|R}_forearm、{L|R}_wrist、{L|R}_{thumb|index|middle|ring|pinky}_{meta|prox|inter|dist}（拇指沒有 meta）。
     /// 前臂的網格已經切掉，但手腕附近的頂點有一部分綁在前臂上，前臂也要跟著擺，不然那些頂點會被拉成一根尖刺。
     /// </summary>
-    public class MediaPipeHandRig : MonoBehaviour
+    public class MediaPipeHandRig : HandModel
     {
-        public MediaPipeHandSource source;
-        public bool isLeft;
-
-        public bool Tracked { get; private set; }
+        public HandSource source;
 
         static readonly string[] FingerNames = { "thumb", "index", "middle", "ring", "pinky" };
         static readonly string[] BoneNames = { "meta", "prox", "inter", "dist" };

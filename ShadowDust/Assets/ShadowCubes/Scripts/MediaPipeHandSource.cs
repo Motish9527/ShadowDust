@@ -8,19 +8,6 @@ using UnityEngine;
 
 namespace ShadowDust.ShadowCubes
 {
-    /// <summary>一隻被追蹤到的手：21 個關節點（Unity 世界座標），索引跟 MediaPipe 一樣。</summary>
-    public class TrackedHand
-    {
-        // 0 手腕；拇指 1-4；食指 5-8；中指 9-12；無名指 13-16；小指 17-20
-        public bool isLeft;
-        public float score;
-        public readonly Vector3[] joints = new Vector3[21];
-
-        public Vector3 Wrist => joints[0];
-        /// <summary>掌心：手腕往四根手指根部中心走 55%。</summary>
-        public Vector3 Palm => Vector3.Lerp(joints[0], (joints[5] + joints[9] + joints[13] + joints[17]) * 0.25f, 0.55f);
-    }
-
     /// <summary>
     /// 收 PythonBridge/shadow_bridge.py 用 UDP 送來的 MediaPipe 21 點手部資料，換算成 Unity 世界座標的關節點。
     ///
@@ -28,16 +15,14 @@ namespace ShadowDust.ShadowCubes
     /// 所以手腕位置用畫面座標加上「影像中的長度 / 3D 長度」估距離。
     /// 這個物件的 transform 就是「鏡頭前那塊空間」放在場景裡的位置；把它放大，手就跟著放大。
     /// </summary>
-    public class MediaPipeHandSource : MonoBehaviour
+    public class MediaPipeHandSource : HandSource
     {
         public ShadowCubesSettings settings;
 
         public int PacketsReceived { get; private set; }
         public float PacketRate { get; private set; }
         public int Port => settings.handPort;
-        public IReadOnlyList<TrackedHand> Hands => _hands;
 
-        readonly List<TrackedHand> _hands = new List<TrackedHand>();
         float _lastPacketTime = -999f;
         int _rateCount;
         float _rateStart;
@@ -49,13 +34,6 @@ namespace ShadowDust.ShadowCubes
         string _pending;
 
         readonly Dictionary<bool, HandState> _states = new Dictionary<bool, HandState>();
-
-        public TrackedHand GetHand(bool isLeft)
-        {
-            foreach (var h in _hands)
-                if (h.isLeft == isLeft) return h;
-            return null;
-        }
 
         void OnEnable()
         {

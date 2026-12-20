@@ -15,7 +15,7 @@ public enum HoldProblem
 /// 距離以「手影長度的倍數」表示，因為影子大小會隨手離鏡頭的遠近改變。
 /// 短暫少一隻手時，用看得到的那隻手和原本的間距推算另一隻，避免小鳥停住又猛衝。
 /// </summary>
-[DefaultExecutionOrder(10)] // 等 MediaPipeHandSource 更新完這一幀的手再計算
+[DefaultExecutionOrder(10)] // 等手部來源更新完這一幀的手再計算
 public class DualHandShadowInteractor : MonoBehaviour
 {
     /// <summary>單隻手的影子。IsAvailable 為 false 時，位置與長度是最後一次有效的值。</summary>
@@ -41,7 +41,7 @@ public class DualHandShadowInteractor : MonoBehaviour
     private const float LengthSmoothTime = 0.2f;
 
     [Header("References")]
-    [SerializeField] private MediaPipeHandSource handSource;
+    [SerializeField, Tooltip("鏡頭版放 MediaPipeHandSource，Quest 版放 QuestHandSource")] private HandTracker handSource;
     [SerializeField] private Light spotLight;
 
     [Header("Projection")]
@@ -154,7 +154,7 @@ public class DualHandShadowInteractor : MonoBehaviour
     private bool TryObserve(bool isLeft, out Observation observation)
     {
         observation = default;
-        TrackedHand hand = handSource.GetHand(isLeft);
+        IHandPose hand = handSource.GetPose(isLeft);
 
         if (hand == null || !ShadowProjection.TryProject(
                 spotLight.transform.position, hand.Palm, projectionPlaneZ,
@@ -163,7 +163,7 @@ public class DualHandShadowInteractor : MonoBehaviour
 
         observation.IsLeft = isLeft;
         observation.Position = position;
-        observation.Length = Vector3.Distance(hand.joints[0], hand.joints[9]) * magnification;
+        observation.Length = Vector3.Distance(hand.Wrist, hand.MiddleKnuckle()) * magnification;
         return true;
     }
 

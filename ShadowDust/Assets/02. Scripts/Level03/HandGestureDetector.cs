@@ -18,11 +18,10 @@ public enum HandGesture
 /// 分別取得左右手掌心與食指指尖在壁畫上的投影位置，並判斷手勢。
 /// 兩手完全獨立，不會用一隻手推算另一隻；短暫漏抓時會保留最後的位置與手勢。
 /// </summary>
-[DefaultExecutionOrder(10)] // 等 MediaPipeHandSource 更新完這一幀的手再計算
+[DefaultExecutionOrder(10)] // 等手部來源更新完這一幀的手再計算
 public class HandGestureDetector : MonoBehaviour
 {
     private const int FingerCount = 4; // 食指、中指、無名指、小指；拇指不列入判斷
-    private const int IndexTip = 8;    // MediaPipe Landmark 8
 
     /// <summary>單隻手的狀態。IsAvailable 為 false 時，位置是最後一次有效的值。</summary>
     public class Hand
@@ -63,13 +62,13 @@ public class HandGestureDetector : MonoBehaviour
     /// <summary>這一幀實際看到的一隻手。</summary>
     private struct Observation
     {
-        public TrackedHand Source;
+        public IHandPose Source;
         public Vector2 Palm;
         public Vector2 Fingertip;
     }
 
     [Header("References")]
-    [SerializeField] private MediaPipeHandSource handSource;
+    [SerializeField, Tooltip("鏡頭版放 MediaPipeHandSource，Quest 版放 QuestHandSource")] private HandTracker handSource;
     [SerializeField] private Light spotLight;
 
     [Header("Projection")]
@@ -143,11 +142,11 @@ public class HandGestureDetector : MonoBehaviour
     private bool TryObserve(bool isLeft, out Observation observation)
     {
         observation = default;
-        TrackedHand hand = handSource.GetHand(isLeft);
+        IHandPose hand = handSource.GetPose(isLeft);
 
         if (hand == null
             || !TryProject(hand.Palm, out Vector2 palm)
-            || !TryProject(hand.joints[IndexTip], out Vector2 fingertip))
+            || !TryProject(hand.IndexTip(), out Vector2 fingertip))
             return false;
 
         observation.Source = hand;
@@ -229,7 +228,7 @@ public class HandGestureDetector : MonoBehaviour
         hand.FingertipPosition = ToWall(hand.FingertipFilter.Value);
 
         for (int finger = 0; finger < FingerCount; finger++)
-            hand.Straightness[finger] = MeasureStraightness(seen.Source.joints, 5 + finger * 4);
+            hand.Straightness[finger] = MeasureStraightness(seen.Source, finger + 1);
 
         UpdateGesture(hand, deltaTime);
     }
@@ -240,14 +239,14 @@ public class HandGestureDetector : MonoBehaviour
     }
 
     /// <summary>指根到指尖的直線距離，除以三節指骨的總長；不受手的大小與遠近影響。</summary>
-    private static float MeasureStraightness(Vector3[] joints, int knuckle)
+    private static float MeasureStraightness(IHandPose hand, int finger)
     {
         float boneLength = 0f;
-        for (int i = knuckle; i < knuckle + 3; i++)
-            boneLength += Vector3.Distance(joints[i], joints[i + 1]);
+        for (int i = 0; i < 3; i++)
+            boneLength += Vector3.Distance(hand.Finger(finger, i), hand.Finger(finger, i + 1));
 
         return boneLength > 0.0001f
-            ? Vector3.Distance(joints[knuckle], joints[knuckle + 3]) / boneLength
+            ? Vector3.Distance(hand.Finger(finger, 0), hand.Finger(finger, 3)) / boneLength
             : 0f;
     }
 

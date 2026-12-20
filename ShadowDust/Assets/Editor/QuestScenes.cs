@@ -1,0 +1,244 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using ShadowDust;
+using ShadowDust.ShadowCubes;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+namespace ShadowDust.EditorTools
+{
+    /// <summary>
+    /// 從遊戲場景（Build Profiles 裡勾選的場景）產生 Quest 版，存到 Assets/Quest/Scenes，檔名不變，LevelManager 不用改。
+    /// 原本的場景不動。關卡改了以後重新按一次選單就好，Quest 版會整個重做，所以不要直接改 Quest/Scenes 裡的場景。
+    ///
+    /// 每個場景：相機放進頭盔架（QuestRig），拿掉鍵盤移動相機、F1/F2 換場景。
+    /// 有手影的關卡：拿掉 MediaPipe 和鏡頭版的綁骨手，換成頭盔原生的手，關卡程式改接 QuestHandSource；
+    /// 過關文字寫到牆上；Level003 自動吹霧、被觸手抓住幾秒後自動掙脫（頭盔裡沒有鍵盤）。
+    /// 主選單和結局：舉起雙手開始遊戲、回到主選單。
+    /// </summary>
+    public static class QuestScenes
+    {
+        public const string Folder = "Assets/Quest/Scenes";
+        const string SettingsPath = "Assets/ShadowCubes/Settings/ShadowCubesSettings.asset";
+        const string SkinPath = "Assets/ShadowCubes/Materials/HandSkin.mat";
+
+        /// <summary>Quest 版場景，順序跟 Build Profiles 一樣（第一個是主選單）。</summary>
+        public static string[] Paths => SourceScenes().Select(ToQuest).ToArray();
+
+        static IEnumerable<string> SourceScenes() =>
+            EditorBuildSettings.scenes.Where(s => s.enabled && !s.path.StartsWith(Folder)).Select(s => s.path);
+
+        static string ToQuest(string source) => Folder + "/" + Path.GetFileName(source);
+
+        [MenuItem("ShadowDust/Quest：從遊戲場景產生 VR 場景")]
+        public static void Generate()
+        {
+            if (EditorSceneManager.GetActiveScene().isDirty && !Application.isBatchMode
+                && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                return;
+            Directory.CreateDirectory(Folder);
+            bool first = true;
+            foreach (var source in SourceScenes())
+            {
+                var path = ToQuest(source);
+                AssetDatabase.DeleteAsset(path);
+                if (!AssetDatabase.CopyAsset(source, path))
+                    throw new System.Exception($"複製不了 {source}");
+                var scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
+                Convert(path, first);
+                first = false;
+                EditorSceneManager.MarkSceneDirty(scene);
+                EditorSceneManager.SaveScene(scene);
+            }
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[QuestScenes] 產生完成：{string.Join("、", Paths)}");
+        }
+
+        static T One<T>() where T : Object => Object.FindAnyObjectByType<T>(FindObjectsInactive.Include);
+        static T[] All<T>() where T : Object => Object.FindObjectsByType<T>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+
+        static void Log(string path, string what) => Debug.Log($"[QuestScenes] {Path.GetFileNameWithoutExtension(path)}：{what}");
+
+        static void Convert(string path, bool isFirst)
+        {
+            var settings = AssetDatabase.LoadAssetAtPath<ShadowCubesSettings>(SettingsPath);
+            var skin = AssetDatabase.LoadAssetAtPath<Material>(SkinPath);
+            if (settings == null || skin == null) throw new System.Exception("找不到 ShadowCubesSettings 或 HandSkin 材質");
+
+            var cam = Camera.main != null ? Camera.main : One<Camera>();
+            if (cam == null) throw new System.Exception($"{path} 沒有相機");
+            foreach (var c in cam.GetComponents<CameraController>()) Object.DestroyImmediate(c);
+            foreach (var s in All<SceneSwitcher>()) Object.DestroyImmediate(s);
+
+            var mediaPipe = One<MediaPipeHandSource>();
+            bool shadowLevel = mediaPipe != null && One<ShadowHandProjector>() != null;
+
+            // 頭盔架：相機就是頭，位置由 QuestRig 每幀照頭盔擺
+            var rigGo = new GameObject("Quest Rig");
+            var rig = rigGo.AddComponent<QuestRig>();
+            rig.settings = settings;
+            if (shadowLevel)
+            {
+                rigGo.transform.localScale = Vector3.one * settings.handScale;
+                rigGo.transform.position = settings.questHeadPosition;
+            }
+            else
+            {
+                rig.customSpot = true;
+                rig.headPosition = cam.transform.position;
+                rig.headYaw = cam.transform.eulerAngles.y;
+                rig.scale = 1f;
+                rigGo.transform.SetPositionAndRotation(rig.headPosition, Quaternion.Euler(0f, rig.headYaw, 0f));
+            }
+            cam.transform.SetParent(rigGo.transform, false);
+            cam.transform.localPosition = Vector3.zero;
+            cam.transform.localRotation = Quaternion.identity;
+            cam.transform.localScale = Vector3.one;
+            rig.head = cam.transform;
+            rig.cubes = One<ShadowCubesHud>();
+            rig.spawner = One<ShadowCubeSpawner>();
+
+            var source = new GameObject("Quest Hand Source").AddComponent<QuestHandSource>();
+            source.settings = settings;
+            source.trackingSpace = rigGo.transform;
+            new GameObject("Quest Fake Hands (沒有頭盔時重播)").AddComponent<QuestFakeHands>();
+
+            var hands = new HandModel[2];
+            for (int i = 0; i < 2; i++)
+            {
+                var go = new GameObject(i == 0 ? "Quest Native Hand L" : "Quest Native Hand R");
+                go.transform.SetParent(rigGo.transform, false);
+                var h = go.AddComponent<QuestNativeHand>();
+                h.isLeft = i == 0;
+                h.source = source;
+                h.material = skin;
+                hands[i] = h;
+            }
+
+            if (shadowLevel) ConvertShadowLevel(path, settings, mediaPipe, source, hands);
+            else AddRaiseHands(path, cam, source);
+
+            if (isFirst) new GameObject("Quest Flow Test（-questflowtest 才動作）").AddComponent<QuestFlowTest>();
+        }
+
+        static void ConvertShadowLevel(string path, ShadowCubesSettings settings, MediaPipeHandSource mediaPipe, QuestHandSource source, HandModel[] hands)
+        {
+            // 鏡頭版的綁骨手換成頭盔原生的手
+            foreach (var old in All<MediaPipeHandRig>())
+            {
+                Log(path, $"拿掉鏡頭版的手 {old.name}");
+                Object.DestroyImmediate(old.gameObject);
+            }
+            var projector = One<ShadowHandProjector>();
+            projector.hands = hands;
+            projector.spot.intensity = 1.5f; // Quest 版是 Linear 色彩，原本的 3 會過曝
+            EditorUtility.SetDirty(projector);
+
+            // 原本接 MediaPipeHandSource 的欄位改接 QuestHandSource；只收 MediaPipe 的欄位（測試工具）清空並關掉
+            foreach (var behaviour in All<MonoBehaviour>())
+            {
+                if (behaviour == null || behaviour is MediaPipeHandSource) continue;
+                var so = new SerializedObject(behaviour);
+                var p = so.GetIterator();
+                bool changed = false, lost = false;
+                while (p.Next(true))
+                {
+                    if (p.propertyType != SerializedPropertyType.ObjectReference || p.objectReferenceValue != mediaPipe) continue;
+                    p.objectReferenceValue = source;
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                    so.Update();
+                    var now = so.FindProperty(p.propertyPath);
+                    if (now.objectReferenceValue == source) { changed = true; continue; }
+                    now.objectReferenceValue = null;
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                    lost = true;
+                }
+                if (changed) Log(path, $"{behaviour.GetType().Name}（{behaviour.name}）改接頭盔的手");
+                if (lost && !(behaviour is ShadowCubesHud))
+                {
+                    behaviour.enabled = false;
+                    Log(path, $"{behaviour.GetType().Name}（{behaviour.name}）只認 MediaPipe，關掉");
+                }
+            }
+
+            foreach (var x in All<MediaPipePreview>()) Object.DestroyImmediate(x);
+            foreach (var x in All<Shadow3DAutoTest>()) Object.DestroyImmediate(x);
+            foreach (var x in All<MediaPipeBridgeProcess>()) Object.DestroyImmediate(x);
+            foreach (var x in All<ShadowHandReceiver>()) x.enabled = false; // 只用它的牆面換算，不開網路埠
+            foreach (var x in All<ShadowCubesHud>()) x.showOverlay = false;
+            var mediaPipeGo = mediaPipe.gameObject;
+            Object.DestroyImmediate(mediaPipe);
+            if (mediaPipeGo.transform.childCount == 0 && mediaPipeGo.GetComponents<Component>().Length == 1)
+                Object.DestroyImmediate(mediaPipeGo);
+
+            // 拼圖關卡兩隻手都會捏，不放「雙手捏住移動燈」，免得抓拼圖時燈跑掉
+            QuestLightGrab grab = null;
+            if (One<PuzzleCube>() == null)
+            {
+                grab = new GameObject("Quest Light Grab").AddComponent<QuestLightGrab>();
+                grab.settings = settings;
+                grab.source = source;
+                grab.spot = projector.spot;
+            }
+
+            var hint = MakeText("Quest Hint", new Vector3(0f, 3.4f, -0.2f), Quaternion.identity, 0.07f, new Color(0.2f, 0.1f, 0.04f)).gameObject.AddComponent<QuestHint>();
+            hint.source = source;
+            hint.grab = grab;
+            hint.text = hint.GetComponent<TextMesh>();
+            hint.help = grab != null ? "雙手同時捏住拇指和食指，可以移動燈" : "";
+
+            var message = MakeText("Quest Wall Message（過關文字）", new Vector3(0f, 0.6f, -0.3f), Quaternion.identity, 0.2f, new Color(0.1f, 0.05f, 0.02f)).gameObject.AddComponent<QuestWallMessage>();
+            message.text = message.GetComponent<TextMesh>();
+            message.completion = One<LevelCompletion>();
+            message.level01 = One<Level01Controller>();
+
+            var level03 = One<Level03Controller>();
+            if (level03 != null)
+            {
+                var blow = level03.gameObject.AddComponent<QuestFogBlow>();
+                blow.level = level03;
+                blow.fog = One<FogController>();
+                blow.hands = One<HandGestureDetector>();
+                Log(path, "加上自動吹霧");
+            }
+            var attack = One<ShadowAttackController>();
+            if (attack != null)
+            {
+                attack.gameObject.AddComponent<QuestAutoEscape>().attack = attack;
+                Log(path, "加上被抓住自動掙脫");
+            }
+            if (One<MediaPipeHandSource>() != null) throw new System.Exception($"{path} 還有 MediaPipeHandSource");
+        }
+
+        static void AddRaiseHands(string path, Camera cam, QuestHandSource source)
+        {
+            var forward = Quaternion.Euler(0f, cam.transform.eulerAngles.y, 0f);
+            var text = MakeText("Quest Raise Hands", cam.transform.position + forward * new Vector3(0f, 0f, 2.5f), forward, 0.03f, Color.white);
+            var raise = text.gameObject.AddComponent<QuestRaiseHands>();
+            raise.source = source;
+            raise.text = text;
+            bool menu = One<LevelManager>() != null;
+            raise.action = menu ? QuestRaiseHands.Action.StartGame : QuestRaiseHands.Action.ReturnToMainMenu;
+            raise.prompt = menu ? "把雙手舉到眼前，開始遊戲" : "結束\n把雙手舉到眼前，回到開頭";
+            raise.fallbackScene = menu ? "Level001" : "00. MainMenu";
+            Log(path, menu ? "舉起雙手開始遊戲" : "舉起雙手回到主選單");
+        }
+
+        static TextMesh MakeText(string name, Vector3 position, Quaternion rotation, float size, Color color)
+        {
+            var go = new GameObject(name);
+            go.transform.SetPositionAndRotation(position, rotation);
+            var text = go.AddComponent<TextMesh>();
+            text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            go.GetComponent<MeshRenderer>().sharedMaterial = text.font.material;
+            text.anchor = TextAnchor.MiddleCenter;
+            text.alignment = TextAlignment.Center;
+            text.fontSize = 64;
+            text.characterSize = size;
+            text.color = color;
+            return text;
+        }
+    }
+}

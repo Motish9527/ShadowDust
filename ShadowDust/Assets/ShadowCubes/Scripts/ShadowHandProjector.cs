@@ -6,13 +6,13 @@ namespace ShadowDust.ShadowCubes
     /// <summary>
     /// 3D 手 → 影子剪影：把手的網格從聚光燈的位置投影到碰撞平面上、填成剪影，交給 ShadowHand3D 建碰撞體。
     /// 看得到的影子是聚光燈真的照出來的，跟這裡算的是同一個投影，所以兩者對齊。
-    /// 手的資料來自 MediaPipeHandRig（MediaPipe 關節點擺好的綁骨手）；之後換成頭盔的手部追蹤，只要把手擺好，這裡不用改。
+    /// 手是 HandModel：鏡頭版用 MediaPipeHandRig，Quest 版用頭盔原生的 QuestNativeHand，這裡不用分。
     /// W/S/A/D 上下左右移動燈、Q/E 讓燈靠近或遠離牆。
     /// </summary>
     public class ShadowHandProjector : MonoBehaviour
     {
         public ShadowCubesSettings settings;
-        public MediaPipeHandRig[] hands;
+        public HandModel[] hands;
         public Light spot;
         public ShadowHand3D target;
         public ShadowHandReceiver frame;
@@ -69,7 +69,7 @@ namespace ShadowDust.ShadowCubes
             int tracked = 0, count = 0;
             foreach (var hm in hands)
             {
-                if (hm == null || !hm.Tracked) continue; // 手的顯示與隱藏由 MediaPipeHandRig 負責
+                if (hm == null || !hm.Tracked) continue; // 手的顯示與隱藏由 HandModel 負責
                 foreach (var r in hm.GetComponentsInChildren<SkinnedMeshRenderer>(true))
                     count += RasterizeRenderer(r, light, dst);
                 tracked++;

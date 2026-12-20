@@ -5,6 +5,7 @@ ShadowDust/[Oo]bj/
 ShadowDust/[Ll]ogs/
 ShadowDust/[Uu]ser[Ss]ettings/
 ShadowDust/[Bb]uild/
+ShadowDust/.utmp/
 ShadowDust/*.csproj
 ShadowDust/*.sln
 ShadowDust/*.slnx

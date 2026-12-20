@@ -13,6 +13,8 @@ namespace ShadowDust.ShadowCubes
         public MediaPipePreview preview;
         public ShadowCubeSpawner spawner;
         public Rigidbody[] bodies;
+        [Tooltip("左上角的文字；頭盔裡看不到這種平面文字，Quest 場景關掉")]
+        public bool showOverlay = true;
 
         Vector3[] _pos;
         Quaternion[] _rot;
@@ -57,6 +59,7 @@ namespace ShadowDust.ShadowCubes
 
         void OnGUI()
         {
+            if (!showOverlay) return;
             if (_style == null)
                 _style = new GUIStyle(GUI.skin.label) { fontSize = 16, normal = { textColor = new Color(1f, 0.95f, 0.85f) } };
             if (bridge != null)
