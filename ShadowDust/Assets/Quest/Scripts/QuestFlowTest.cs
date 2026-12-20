@@ -81,7 +81,25 @@ public class QuestFlowTest : MonoBehaviour
         Check("Level003：不吹氣霧不會散，牆上提示吹氣", level03.State == Level03State.Fogged && hintText == blow.blowHelp && blow.mic != null,
             $"{level03.State}，霧 {One<FogController>().Density:0.00}，提示「{hintText.Replace("\n", " ")}」，{blow.Mode}");
         yield return Shot("03_level003_blow_hint");
-        blow.simulatedBlow = 1f; // 代替對著麥克風吹氣
+        var fogShader = blow.fogRenderer != null ? blow.fogRenderer.sharedMaterial.shader.name : "沒有";
+        Check("Level003：霧用 Quest 版著色器（從吹氣點散開）", fogShader == "ShadowDust/Wall Fog Quest", fogShader);
+
+        // 吹氣強度要線性：小口吹 1 秒、大口吹 1 秒，霧減少的量大約差一倍（霧到 0.6 看到壁畫後照樣能吹）
+        var fogCtl = One<FogController>();
+        float d0 = fogCtl.Density;
+        blow.simulatedBlow = 0.3f; // 代替對著麥克風小口吹
+        yield return new WaitForSeconds(1f);
+        float d1 = fogCtl.Density;
+        yield return Shot("03_level003_soft_blow");
+        blow.simulatedBlow = 0.6f; // 大口吹
+        yield return new WaitForSeconds(1f);
+        float d2 = fogCtl.Density;
+        float soft = d0 - d1, strong = d1 - d2, ratio = strong / Mathf.Max(1e-3f, soft);
+        Check("Level003：吹越大霧散越快（線性），還沒散完", soft > 0.05f && ratio > 1.4f && ratio < 2.8f && d2 > 0f,
+            $"小口 -{soft:0.00}，大口 -{strong:0.00}，比例 {ratio:0.00}，霧 {d2:0.00}，吹氣點 {blow.BlowPoint}");
+        yield return Shot("03_level003_strong_blow");
+
+        blow.simulatedBlow = 1f; // 代替對著麥克風用力吹
         float t = 0f;
         while (level03.State == Level03State.Fogged && t < 10f) { t += Time.deltaTime; yield return null; }
         blow.simulatedBlow = 0f;
