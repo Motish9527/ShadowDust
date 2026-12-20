@@ -21,6 +21,7 @@ namespace ShadowDust.ShadowCubes
 
         void LateUpdate()
         {
+            if (!spot.enabled) { Grabbing = false; _held = 0f; return; } // 換成平行光時聚光燈關著，捏住不移動
             var left = source.GetHand(true);
             var right = source.GetHand(false);
             _pinchLeft = IsPinching(left, _pinchLeft);

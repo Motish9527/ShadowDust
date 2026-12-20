@@ -279,8 +279,8 @@ namespace ShadowDust.EditorTools
 
         const string MenuMaterialPath = "Assets/Quest/Materials/QuestSceneMenu.mat";
 
-        /// <summary>視野右下角的小選單，可以直接跳到任何一個場景。順序照 Build Profiles：第一個是主選單，Ending 是結局，其他是關卡。</summary>
-        static void AddSceneMenu(string path, Camera cam, QuestHandSource source)
+        /// <summary>右下角按鈕的底色材質（顏色由按鈕自己設），手影原型的設定也用這個。</summary>
+        internal static Material MenuMaterial()
         {
             var mat = AssetDatabase.LoadAssetAtPath<Material>(MenuMaterialPath);
             if (mat == null)
@@ -289,6 +289,13 @@ namespace ShadowDust.EditorTools
                 mat = new Material(Shader.Find("Sprites/Default")) { color = Color.white };
                 AssetDatabase.CreateAsset(mat, MenuMaterialPath);
             }
+            return mat;
+        }
+
+        /// <summary>視野右下角的小選單，可以直接跳到任何一個場景。順序照 Build Profiles：第一個是主選單，Ending 是結局，其他是關卡。</summary>
+        static void AddSceneMenu(string path, Camera cam, QuestHandSource source)
+        {
+            var mat = MenuMaterial();
             var names = Paths.Select(Path.GetFileNameWithoutExtension).ToArray();
             var entries = new List<QuestSceneMenu.Entry>();
             int level = 0;

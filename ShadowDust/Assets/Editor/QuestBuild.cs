@@ -5,9 +5,11 @@ using UnityEditor;
 using UnityEditor.Android;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
+using UnityEditor.SceneManagement;
 using UnityEditor.XR.Management;
 using UnityEditor.XR.Management.Metadata;
 using UnityEditor.XR.OpenXR.Features;
+using ShadowDust.ShadowCubes;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.XR.Hands.OpenXR;
@@ -88,12 +90,52 @@ namespace ShadowDust.EditorTools
         [MenuItem("ShadowDust/Quest：輸出手影原型 APK")]
         public static void BuildApk()
         {
+            PrepareCubesScene();
             Configure(AppId);
             Build(BuildTarget.Android, "Build/ShadowCubesQuest.apk", Scene);
         }
 
         /// <summary>手影原型的 Mac 執行檔，只給自動測試用（-questtest）。</summary>
-        public static void BuildMacTest() => Build(BuildTarget.StandaloneOSX, "Build/QuestTest.app", Scene);
+        public static void BuildMacTest()
+        {
+            PrepareCubesScene();
+            Build(BuildTarget.StandaloneOSX, "Build/QuestTest.app", Scene);
+        }
+
+        /// <summary>
+        /// 手影原型頭盔裡沒有鍵盤：在右下角加「設定」（方塊重擺、暫停掉方塊、藏手、換光、燈回原位），提示改成說明這些。
+        /// 已經有就只重接參照，可以重複執行。
+        /// </summary>
+        [MenuItem("ShadowDust/Quest：手影原型加上右下角設定")]
+        public static void PrepareCubesScene()
+        {
+            var scene = EditorSceneManager.OpenScene(Scene, OpenSceneMode.Single);
+            var menu = Object.FindAnyObjectByType<QuestCubesMenu>(FindObjectsInactive.Include);
+            if (menu == null) menu = new GameObject("Quest Settings（右下角設定：方塊、手、燈）").AddComponent<QuestCubesMenu>();
+            var projector = Object.FindAnyObjectByType<ShadowHandProjector>(FindObjectsInactive.Include);
+            var sourceSwitch = Object.FindAnyObjectByType<ShadowSourceSwitch>(FindObjectsInactive.Include);
+            var rig = Object.FindAnyObjectByType<QuestRig>(FindObjectsInactive.Include);
+            menu.source = Object.FindAnyObjectByType<QuestHandSource>(FindObjectsInactive.Include);
+            menu.head = rig != null && rig.head != null ? rig.head : Camera.main.transform;
+            menu.panelMaterial = QuestScenes.MenuMaterial();
+            menu.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            menu.buttonSize = new Vector2(0.09f, 0.03f); // 「開始掉方塊」五個字，比《間隙》的設定寬一點
+            menu.spawner = Object.FindAnyObjectByType<ShadowCubeSpawner>(FindObjectsInactive.Include);
+            menu.cubes = Object.FindAnyObjectByType<ShadowCubesHud>(FindObjectsInactive.Include);
+            menu.sourceSwitch = sourceSwitch;
+            menu.projector = projector;
+            menu.spot = projector.spot;
+            menu.parallelLight = sourceSwitch.silhouetteLight;
+
+            var hint = Object.FindAnyObjectByType<QuestHint>(FindObjectsInactive.Include);
+            if (hint != null) hint.help = "用手的影子推方塊\n雙手同時捏住拇指和食指，可以移動燈\n右下角「設定」：方塊重擺、暫停、藏手、換光";
+            var test = Object.FindAnyObjectByType<QuestAutoTest>(FindObjectsInactive.Include);
+            if (test != null) test.menu = menu;
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log("[QuestBuild] 手影原型加上右下角設定：方塊重擺、暫停掉方塊、藏手、換光、燈回原位");
+        }
 
         [MenuItem("ShadowDust/Quest：輸出《間隙》APK")]
         public static void BuildGameApk()

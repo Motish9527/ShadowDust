@@ -2683,6 +2683,7 @@ MonoBehaviour:
   projector: {fileID: 1959375749}
   cubes: {fileID: 2072536483}
   spawner: {fileID: 2072536484}
+  menu: {fileID: 965055996}
 --- !u!4 &884318338
 Transform:
   m_ObjectHideFlags: 0
@@ -2690,6 +2691,64 @@ Transform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 884318336}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &965055995
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 965055997}
+  - component: {fileID: 965055996}
+  m_Layer: 0
+  m_Name: "Quest Settings\uFF08\u53F3\u4E0B\u89D2\u8A2D\u5B9A\uFF1A\u65B9\u584A\u3001\u624B\u3001\u71C8\uFF09"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &965055996
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 965055995}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5eb59395c5a3749ec8a7d159bdc1b3ae, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ShadowDust.ShadowCubes.QuestCubesMenu
+  source: {fileID: 646303116}
+  head: {fileID: 2065982140}
+  panelMaterial: {fileID: 2100000, guid: 85a6e280795774b29a667f5825dafd9e, type: 2}
+  font: {fileID: 10102, guid: 0000000000000000e000000000000000, type: 0}
+  offset: {x: 0.17, y: -0.17, z: 0.42}
+  buttonSize: {x: 0.075, y: 0.03}
+  gap: 0.006
+  collapseAfter: 8
+  spawner: {fileID: 2072536484}
+  cubes: {fileID: 2072536483}
+  sourceSwitch: {fileID: 2072536487}
+  projector: {fileID: 1959375749}
+  spot: {fileID: 1641776428}
+  parallelLight: {fileID: 1857531407}
+--- !u!4 &965055997
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 965055995}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -2731,6 +2790,10 @@ MonoBehaviour:
   head: {fileID: 2065982140}
   cubes: {fileID: 2072536483}
   spawner: {fileID: 2072536484}
+  customSpot: 0
+  headPosition: {x: 0, y: 0, z: 0}
+  headYaw: 0
+  scale: 1
 --- !u!4 &1059965053
 Transform:
   m_ObjectHideFlags: 0
@@ -3938,6 +4001,8 @@ MonoBehaviour:
   grab: {fileID: 308234521}
   text: {fileID: 1534650546}
   helpSeconds: 12
+  help: "\u7528\u624B\u7684\u5F71\u5B50\u63A8\u65B9\u584A\n\u96D9\u624B\u540C\u6642\u634F\u4F4F\u62C7\u6307\u548C\u98DF\u6307\uFF0C\u53EF\u4EE5\u79FB\u52D5\u71C8\n\u53F3\u4E0B\u89D2\u300C\u8A2D\u5B9A\u300D\uFF1A\u65B9\u584A\u91CD\u64FA\u3001\u66AB\u505C\u3001\u85CF\u624B\u3001\u63DB\u5149"
+  overrideText: 
 --- !u!102 &1534650546
 TextMesh:
   serializedVersion: 3
@@ -5417,6 +5482,7 @@ MonoBehaviour:
   - {fileID: 1708135223}
   - {fileID: 691805400}
   spot: {fileID: 1641776428}
+  parallel: {fileID: 0}
   target: {fileID: 1959375751}
   frame: {fileID: 2072536488}
   planeZ: -1
@@ -6174,3 +6240,4 @@ SceneRoots:
   - {fileID: 308234522}
   - {fileID: 1534650548}
   - {fileID: 884318338}
+  - {fileID: 965055997}

@@ -14,6 +14,8 @@ namespace ShadowDust.ShadowCubes
         public ShadowCubesSettings settings;
         public HandModel[] hands;
         public Light spot;
+        [Tooltip("有值時照這盞平行光的方向投影（影子跟手一樣大）；沒有就從聚光燈的位置投影")]
+        public Light parallel;
         public ShadowHand3D target;
         public ShadowHandReceiver frame;
         [Tooltip("碰撞體對齊的平面（方塊大約站在這個 z）")]
@@ -100,9 +102,20 @@ namespace ShadowDust.ShadowCubes
             var m = Matrix4x4.TRS(r.transform.position, r.transform.rotation, Vector3.one);
             var size = frame.FrameSize(Aspect);
             var c = frame.FrameCenter;
+            bool flat = parallel != null;
+            var dir = flat ? parallel.transform.forward : Vector3.forward;
             for (int i = 0; i < _verts.Count; i++)
             {
                 var v = m.MultiplyPoint3x4(_verts[i]);
+                if (flat)
+                {
+                    // 平行光：每個頂點沿著光的方向直直打到牆上
+                    if (dir.z < 1e-3f) { _proj[i] = new Vector2(float.NaN, float.NaN); continue; }
+                    float k = (planeZ - v.z) / dir.z;
+                    float fx = v.x + dir.x * k, fy = v.y + dir.y * k;
+                    _proj[i] = new Vector2(((fx - c.x) / size.x + 0.5f) * width, ((fy - c.y) / size.y + 0.5f) * height);
+                    continue;
+                }
                 float dz = v.z - light.z;
                 if (dz < 0.05f) { _proj[i] = new Vector2(float.NaN, float.NaN); continue; }
                 float t = (planeZ - light.z) / dz;
