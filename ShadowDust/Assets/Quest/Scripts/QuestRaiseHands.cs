@@ -1,15 +1,19 @@
 using ShadowDust.ShadowCubes;
 using UnityEngine;
+using UnityEngine.XR.Hands;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// 主選單和結局沒有按鈕，頭盔裡改成舉起雙手：兩隻手都看到並維持一下，就開始遊戲或回到主選單。只在 Quest 場景裡用。
+/// 主選單和結局沒有按鈕，頭盔裡改成舉起雙手：兩隻手都舉到眼前並維持一下，就開始遊戲或回到主選單。只在 Quest 場景裡用。
+/// 手只是被頭盔看到不算，掌心要在眼前（見 HandUp）；而且要先看到一次手放下，免得上一個畫面舉著的手直接觸發。
 /// </summary>
 public class QuestRaiseHands : MonoBehaviour
 {
     public enum Action { StartGame, ReturnToMainMenu }
 
     public QuestHandSource source;
+    [Tooltip("頭（頭盔相機），用來判斷手是不是舉到眼前；沒填就用 Camera.main")]
+    public Transform head;
     public TextMesh text;
     public Action action;
     [Tooltip("主選單有開場演出時：舉手後播開場（開場播完自己進第一關），不直接進關卡")]
@@ -22,15 +26,46 @@ public class QuestRaiseHands : MonoBehaviour
 
     private float held;
     private bool done;
+    private bool armed;
 
     public float Held => held;
+    public bool Armed => armed;
+
+    // 掌心在頭的座標裡（公尺）：前方 10～75 公分、不低於眼睛下方 25 公分、左右 50 公分內，才算舉到眼前
+    public const float MinForward = 0.10f, MaxForward = 0.75f, MinUp = -0.25f, MaxSide = 0.50f;
+
+    public static bool HandUp(QuestHand hand, Transform head, out Vector3 local)
+    {
+        local = Vector3.zero;
+        if (hand == null || head == null) return false;
+        local = head.InverseTransformPoint(hand.Palm);
+        return local.z > MinForward && local.z < MaxForward && local.y > MinUp && Mathf.Abs(local.x) < MaxSide;
+    }
+
+    public static bool BothUp(QuestHandSource source, Transform head)
+    {
+        if (source == null) return false;
+        return HandUp(source.GetHand(true), head, out _) && HandUp(source.GetHand(false), head, out _);
+    }
+
+    /// <summary>給紀錄用：兩隻手掌心在頭座標裡的位置。</summary>
+    public static string Describe(QuestHandSource source, Transform head)
+    {
+        if (source == null) return "沒有手部來源";
+        HandUp(source.GetHand(true), head, out var l);
+        HandUp(source.GetHand(false), head, out var r);
+        return $"左 {(source.GetHand(true) != null ? l.ToString("F2") : "無")}，右 {(source.GetHand(false) != null ? r.ToString("F2") : "無")}";
+    }
 
     private void Update()
     {
         if (done)
             return;
 
-        held = source.HandCount == 2 ? held + Time.deltaTime : 0f;
+        if (head == null && Camera.main != null) head = Camera.main.transform;
+        bool up = BothUp(source, head);
+        if (!up) armed = true;
+        held = armed && up ? held + Time.deltaTime : 0f;
         string s = held > 0f ? prompt + "\n" + new string('●', Mathf.CeilToInt(held / holdSeconds * 5f)) : prompt;
         if (text.text != s)
             text.text = s;
@@ -38,6 +73,7 @@ public class QuestRaiseHands : MonoBehaviour
             return;
 
         done = true;
+        Debug.Log($"[QuestRaiseHands] 雙手舉到眼前（{Describe(source, head)}）→ {action}");
         if (action == Action.StartGame && menu != null)
         {
             text.text = "";

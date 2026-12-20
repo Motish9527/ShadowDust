@@ -46,7 +46,19 @@ public class QuestFlowTest : MonoBehaviour
         var fake = One<QuestFakeHands>();
         Check("主選單：假的手部追蹤有啟動", fake != null && fake.Running, fake == null ? "沒有 QuestFakeHands" : "Running " + fake.Running);
         yield return Shot("00_menu");
+        // 兩隻手看得到但放低（眼睛下方 50 公分以上），不能開始遊戲
         fake.FreezeBothHands = true;
+        fake.Offset = new Vector3(0f, -0.5f, 0f);
+        yield return new WaitForSeconds(2.5f);
+        var raise0 = One<QuestRaiseHands>();
+        var menuCut = One<QuestCutscene>();
+        bool menuStarted = menuCut != null && menuCut.director != null && menuCut.director.state == UnityEngine.Playables.PlayState.Playing;
+        Check("主選單：手看得到但放低，不會開始", raise0 != null && raise0.Held == 0f && !menuStarted && UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "00. MainMenu",
+            raise0 == null ? "沒有 QuestRaiseHands" : $"累計 {raise0.Held:0.0} 秒，開場在播 {menuStarted}，手 {QuestRaiseHands.Describe(One<QuestHandSource>(), Camera.main.transform)}");
+        fake.Offset = Raised; // 重播的手大約在胸口，往上抬到眼前
+        yield return new WaitForSeconds(0.2f);
+        Check("主選單：雙手舉到眼前才算", QuestRaiseHands.BothUp(One<QuestHandSource>(), Camera.main.transform),
+            QuestRaiseHands.Describe(One<QuestHandSource>(), Camera.main.transform));
         yield return Opening(fake);
 
         // Level001 從棺木醒來的運鏡：手放下看一段，再雙手舉起跳過（換場景後假手是新的一份）
@@ -62,6 +74,7 @@ public class QuestFlowTest : MonoBehaviour
         var introRig = One<QuestRig>();
         fake.ShowHands = true;
         fake.FreezeBothHands = true;
+        fake.Offset = Raised;
         float waited = 0f;
         while (intro != null && intro.IsPlaying && waited < 6f) { waited += Time.deltaTime; yield return null; }
         yield return new WaitForSeconds(1f);
@@ -69,6 +82,7 @@ public class QuestFlowTest : MonoBehaviour
         Check("Level001：雙手舉起跳過運鏡，回到玩的位置", intro != null && !intro.IsPlaying && !cut.Following && Vector3.Distance(Camera.main.transform.position, spot) < 0.05f,
             $"{waited:0.0} 秒，頭 {Camera.main.transform.position}，預定 {spot}，大小 {introRig.transform.localScale.x}");
 
+        fake.Offset = Vector3.zero;
         yield return LevelChecks("Level001");
         fake = One<QuestFakeHands>();
         fake.FreezeBothHands = true;
@@ -133,7 +147,11 @@ public class QuestFlowTest : MonoBehaviour
 
         yield return new WaitForSeconds(1f);
         yield return Shot("04_ending");
-        One<QuestFakeHands>().FreezeBothHands = true;
+        var endFake = One<QuestFakeHands>();
+        endFake.FreezeBothHands = true;
+        endFake.Offset = new Vector3(0f, -0.5f, 0f);
+        yield return new WaitForSeconds(1f);
+        endFake.Offset = Raised;
         yield return WaitScene("00. MainMenu", 8f, "結局：舉起雙手回到主選單");
         yield return SceneMenu();
 
@@ -156,19 +174,29 @@ public class QuestFlowTest : MonoBehaviour
         float t = 0f;
         while (!(cut.director != null && cut.director.state == UnityEngine.Playables.PlayState.Playing) && t < 6f) { t += Time.deltaTime; yield return null; }
         Check("主選單：舉起雙手開始播開場", cut.director != null && cut.director.state == UnityEngine.Playables.PlayState.Playing, $"{t:0.0} 秒");
+        // 開場只有 11 秒左右：先收手 1.5 秒，再讓手放低看得到 3 秒（不能跳過），最後舉到眼前跳過
         fake.FreezeBothHands = false;
         fake.ShowHands = false;
-        yield return new WaitForSeconds(3f);
+        yield return new WaitForSeconds(1.5f);
         Check("開場：頭盔架跟著運鏡走", cut.Following && Vector3.Distance(Camera.main.transform.position, cut.shot.position) < 0.05f,
             $"跟著 {cut.Following}，眼睛 {Camera.main.transform.position}，運鏡 {cut.shot.position}");
         yield return Shot("00_opening_walk");
-        float darkest = 0f;
-        for (float w = 0f; w < 6f; w += Time.deltaTime) { darkest = Mathf.Max(darkest, cut.Darkness); if (w > 3f && w - Time.deltaTime <= 3f) yield return Shot("00_opening_later"); yield return null; }
-        Check("開場：眼皮黑幕跟著 Timeline 變暗", darkest > 0.2f || cut.director.time < cut.director.duration * 0.5, $"最暗 {darkest:0.00}，播到 {cut.director.time:0.0}/{cut.director.duration:0.0} 秒");
         fake.ShowHands = true;
         fake.FreezeBothHands = true;
+        fake.Offset = new Vector3(0f, -0.5f, 0f);
+        float darkest = 0f;
+        for (float w = 0f; w < cut.skipHoldSeconds + 1f; w += Time.deltaTime) { darkest = Mathf.Max(darkest, cut.Darkness); yield return null; }
+        bool stillPlaying = cut != null && cut.director != null && cut.director.state == UnityEngine.Playables.PlayState.Playing;
+        Check("開場：手看得到但放低，不會跳過", stillPlaying && cut.SkipHeld == 0f,
+            $"還在播 {stillPlaying}，累計 {(cut != null ? cut.SkipHeld : -1f):0.0} 秒，播到 {(cut != null && cut.director != null ? cut.director.time : -1):0.0}/{(cut != null && cut.director != null ? cut.director.duration : -1):0.0} 秒，手 {QuestRaiseHands.Describe(One<QuestHandSource>(), Camera.main.transform)}");
+        yield return Shot("00_opening_later");
+        Check("開場：眼皮黑幕跟著 Timeline 變暗", darkest > 0.2f || cut.director.time < cut.director.duration * 0.5, $"最暗 {darkest:0.00}，播到 {cut.director.time:0.0}/{cut.director.duration:0.0} 秒");
+        fake.Offset = Raised;
         yield return WaitScene("Level001", cut.skipHoldSeconds + 6f, "開場：雙手舉起跳過，進 Level001");
     }
+
+    // 重播的手掌心大約在眼睛下方 42 公分（胸口），往上 35 公分才是「舉到眼前」
+    private static readonly Vector3 Raised = new Vector3(0f, 0.35f, 0f);
 
     private IEnumerator LevelChecks(string level)
     {

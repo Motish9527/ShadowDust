@@ -272,6 +272,7 @@ namespace ShadowDust.EditorTools
             var text = MakeText("Quest Raise Hands", cam.transform.position + forward * new Vector3(0f, 0f, 2.5f), forward, 0.03f, Color.white);
             var raise = text.gameObject.AddComponent<QuestRaiseHands>();
             raise.source = source;
+            raise.head = cam.transform;
             raise.text = text;
             bool menu = One<LevelManager>() != null;
             raise.action = menu ? QuestRaiseHands.Action.StartGame : QuestRaiseHands.Action.ReturnToMainMenu;

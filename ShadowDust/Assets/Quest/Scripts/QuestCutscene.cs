@@ -48,6 +48,7 @@ public class QuestCutscene : MonoBehaviour
     private MaterialPropertyBlock block;
     private TextMesh hint;
     private bool skipped;
+    private bool skipArmed;
 
     private void Awake()
     {
@@ -153,10 +154,14 @@ public class QuestCutscene : MonoBehaviour
         if (!playing)
         {
             SkipHeld = 0f;
+            skipArmed = false;
             if (hint.text != "") hint.text = "";
             return;
         }
-        SkipHeld = source != null && source.HandCount == 2 ? SkipHeld + Time.deltaTime : 0f;
+        // 手要真的舉到眼前；運鏡開始後要先看到一次手放下，舉手開始遊戲的那個動作不能直接接成跳過
+        bool up = QuestRaiseHands.BothUp(source, head);
+        if (!up) skipArmed = true;
+        SkipHeld = skipArmed && up ? SkipHeld + Time.deltaTime : 0f;
         string s = SkipHeld > 0f ? skipHint + "\n" + new string('●', Mathf.CeilToInt(SkipHeld / skipHoldSeconds * 5f)) : skipHint;
         if (hint.text != s) hint.text = s;
         // 視野右下，跟著頭
@@ -174,7 +179,7 @@ public class QuestCutscene : MonoBehaviour
         if (skipped || skipTarget == null) return;
         skipped = true;
         hint.text = "";
-        Debug.Log($"[QuestCutscene] 跳過運鏡（{skipTarget.GetType().Name}.{skipMethod}）");
+        Debug.Log($"[QuestCutscene] 跳過運鏡（{skipTarget.GetType().Name}.{skipMethod}），手 {QuestRaiseHands.Describe(source, head)}");
         skipTarget.SendMessage(skipMethod, SendMessageOptions.DontRequireReceiver);
     }
 
