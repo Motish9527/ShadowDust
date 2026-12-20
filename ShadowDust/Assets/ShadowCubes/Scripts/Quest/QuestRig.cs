@@ -69,13 +69,14 @@ namespace ShadowDust.ShadowCubes
 
             // 頭盔不回報有沒有戴著時，當作一直戴著
             bool worn = !device.TryGetFeatureValue(CommonUsages.userPresence, out bool present) || present;
-            if (worn && !_worn)
+            bool putOn = worn && !_worn;
+            _worn = worn; // 先記下來：後面重設出錯也不會每一格都重來、擋掉對位
+            if (putOn)
             {
                 _recenterAt = Time.time + SettleSeconds;
                 if (cubes != null) cubes.ResetBodies(); // 換人戴上就從頭開始
                 if (spawner != null) spawner.ClearSpawned();
             }
-            _worn = worn;
 
             if (_recenterAt >= 0f && Time.time >= _recenterAt && TryGetHead(out var p, out var r))
             {

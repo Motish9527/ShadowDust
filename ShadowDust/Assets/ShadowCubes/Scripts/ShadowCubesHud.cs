@@ -22,10 +22,12 @@ namespace ShadowDust.ShadowCubes
 
         void Start()
         {
+            if (bodies == null) bodies = new Rigidbody[0];
             _pos = new Vector3[bodies.Length];
             _rot = new Quaternion[bodies.Length];
             for (int i = 0; i < bodies.Length; i++)
             {
+                if (bodies[i] == null) continue;
                 _pos[i] = bodies[i].position;
                 _rot[i] = bodies[i].rotation;
             }
@@ -34,16 +36,19 @@ namespace ShadowDust.ShadowCubes
         public int MovedCount(float threshold = 0.3f)
         {
             int c = 0;
-            for (int i = 0; i < bodies.Length; i++)
-                if (Vector3.Distance(bodies[i].position, _pos[i]) > threshold) c++;
+            if (bodies == null || _pos == null) return 0;
+            for (int i = 0; i < bodies.Length && i < _pos.Length; i++)
+                if (bodies[i] != null && Vector3.Distance(bodies[i].position, _pos[i]) > threshold) c++;
             return c;
         }
 
         public void ResetBodies()
         {
-            for (int i = 0; i < bodies.Length; i++)
+            if (bodies == null || _pos == null) return; // 還沒 Start（物件關著）就沒有初始位置可回
+            for (int i = 0; i < bodies.Length && i < _pos.Length; i++)
             {
                 var b = bodies[i];
+                if (b == null) continue;
                 b.linearVelocity = Vector3.zero;
                 b.angularVelocity = Vector3.zero;
                 b.position = _pos[i];

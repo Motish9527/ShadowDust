@@ -78,6 +78,7 @@ namespace ShadowDust.ShadowCubes
             if (data.normals.IsCreated) mesh.SetNormals(data.normals);
             if (data.uvs.IsCreated) mesh.SetUVs(0, data.uvs);
             mesh.SetIndices(data.indices, MeshTopology.Triangles, 0);
+            if (data.normals.IsCreated && OutwardRatio(mesh) < 0.5f) FlipWinding(mesh); // Quest 3 實機給的三角形順序跟 Unity 相反（12/20 量到朝外 0%）
 
             // 頭盔給的是每個關節在模型裡的姿勢，Unity 要的是反過來：從模型換到關節
             var bind = new Matrix4x4[Bones.Length];
@@ -118,6 +119,27 @@ namespace ShadowDust.ShadowCubes
                 boneIndex0 = bone[0], boneIndex1 = bone[1], boneIndex2 = bone[2], boneIndex3 = bone[3],
                 weight0 = weight[0] / sum, weight1 = weight[1] / sum, weight2 = weight[2] / sum, weight3 = weight[3] / sum,
             };
+        }
+
+        /// <summary>三角形繞向跟頂點法線同一邊的比例；Unity 用順時針當正面。</summary>
+        static float OutwardRatio(Mesh mesh)
+        {
+            var v = mesh.vertices;
+            var n = mesh.normals;
+            var t = mesh.triangles;
+            if (n.Length != v.Length || t.Length == 0) return 1f;
+            int outward = 0;
+            for (int i = 0; i < t.Length; i += 3)
+                if (Vector3.Dot(Vector3.Cross(v[t[i + 1]] - v[t[i]], v[t[i + 2]] - v[t[i]]), n[t[i]] + n[t[i + 1]] + n[t[i + 2]]) > 0f) outward++;
+            return outward / (t.Length / 3f);
+        }
+
+        static void FlipWinding(Mesh mesh)
+        {
+            var t = mesh.triangles;
+            for (int i = 0; i < t.Length; i += 3) (t[i + 1], t[i + 2]) = (t[i + 2], t[i + 1]);
+            mesh.triangles = t;
+            Debug.Log($"[QuestNativeHand] {mesh.name}：三角形順序反了，已翻正");
         }
 
         /// <summary>模型對不對的兩個數字，寫進紀錄：頂點離自己的關節多遠（應該幾公分內）、三角形朝外的比例（應該接近 100%）。</summary>
