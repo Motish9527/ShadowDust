@@ -114,6 +114,7 @@ public class QuestFlowTest : MonoBehaviour
         yield return Shot("04_ending");
         One<QuestFakeHands>().FreezeBothHands = true;
         yield return WaitScene("00. MainMenu", 8f, "結局：舉起雙手回到主選單");
+        yield return SceneMenu();
 
         File.WriteAllText(Path.Combine(dir, "result.json"), $"{{\"pass\":{pass},\"total\":{total},\"checks\":[{json}]}}");
         Debug.Log($"[QuestFlowTest] {pass}/{total} 通過 → {dir}");
@@ -144,6 +145,49 @@ public class QuestFlowTest : MonoBehaviour
             Check($"{level}：兩隻手的掌心投到壁畫上", gesture.Left.IsAvailable && gesture.Right.IsAvailable,
                 $"左 {gesture.Left.PalmPosition} {gesture.Left.Gesture}，右 {gesture.Right.PalmPosition} {gesture.Right.Gesture}");
         yield return Shot(level.ToLower());
+    }
+
+    /// <summary>右下角選場景：在視野右下、用指尖從前面戳下去會展開，字放得進按鈕，戳第二關就跳過去。</summary>
+    private IEnumerator SceneMenu()
+    {
+        // 雙手還舉著，先關掉舉手開始，免得又自己進 Level001
+        var raise = One<QuestRaiseHands>();
+        if (raise != null) raise.enabled = false;
+        yield return new WaitForSeconds(1f);
+        var menu = One<QuestSceneMenu>();
+        if (menu == null) { Check("右下角選場景：選單存在", false, "沒有 QuestSceneMenu"); yield break; }
+        Vector3 v = Camera.main.WorldToViewportPoint(menu.Button(0).position);
+        Check("右下角選場景：按鈕在視野右下角", v.z > 0f && v.x > 0.6f && v.x < 0.98f && v.y > 0.02f && v.y < 0.4f, $"畫面位置 ({v.x:0.00}, {v.y:0.00})，距離 {v.z:0.00}");
+
+        // 指尖從按鈕前面 2 公分戳到後面 0.5 公分
+        Vector3 Front(int i, float z) => menu.Button(i).TransformPoint(new Vector3(0f, 0f, z));
+        menu.Poke(2, Front(0, -0.02f));
+        int hit = menu.Poke(2, Front(0, 0.005f));
+        yield return null;
+        Check("右下角選場景：戳「場景」展開", hit == 0 && menu.Open && menu.Count == 6, $"按到 {hit}，展開 {menu.Open}，共 {menu.Count} 顆");
+        bool fit = true;
+        string sizes = "";
+        for (int i = 0; i < menu.Count; i++)
+        {
+            Bounds t = menu.Label(i).GetComponent<Renderer>().bounds, b = menu.Back(i).bounds;
+            Vector3 tl = menu.Button(i).InverseTransformVector(t.size), bl = menu.Button(i).InverseTransformVector(b.size);
+            fit &= Mathf.Abs(tl.x) < Mathf.Abs(bl.x) && Mathf.Abs(tl.y) < Mathf.Abs(bl.y);
+            sizes += $"{menu.Label(i).text} {Mathf.Abs(tl.x) * 100f:0.0}x{Mathf.Abs(tl.y) * 100f:0.0}cm ";
+        }
+        Check("右下角選場景：每個字都在按鈕裡", fit, sizes);
+        // 從旁邊滑過去不算按
+        menu.Poke(2, menu.Button(3).TransformPoint(new Vector3(0.2f, 0f, 0.01f)));
+        int slide = menu.Poke(2, Front(3, 0.01f));
+        Check("右下角選場景：手從旁邊滑過去不會按到", slide == -1 && SceneManager.GetActiveScene().name == "00. MainMenu", $"按到 {slide}");
+        yield return Shot("05_scene_menu");
+
+        menu.Poke(2, Front(3, -0.02f));
+        menu.Poke(2, Front(3, 0.005f));
+        yield return WaitScene("Level002", 5f, "右下角選場景：戳「第二關」跳到 Level002");
+        Check("右下角選場景：跳關後關卡順序接得上", LevelManager.Instance != null && LevelManager.Instance.CurrentLevelIndex == 1,
+            LevelManager.Instance == null ? "沒有 LevelManager" : "CurrentLevelIndex " + LevelManager.Instance.CurrentLevelIndex);
+        yield return new WaitForSeconds(1f);
+        yield return Shot("05_scene_menu_level002");
     }
 
     private IEnumerator PassShown(string level, string shot)

@@ -163,6 +163,7 @@ namespace ShadowDust.EditorTools
 
             if (shadowLevel) ConvertShadowLevel(path, settings, mediaPipe, source, hands);
             else AddRaiseHands(path, cam, source);
+            AddSceneMenu(path, cam, source);
 
             if (isFirst) new GameObject("Quest Flow Test（-questflowtest 才動作）").AddComponent<QuestFlowTest>();
         }
@@ -274,6 +275,38 @@ namespace ShadowDust.EditorTools
             raise.prompt = menu ? "把雙手舉到眼前，開始遊戲" : "結束\n把雙手舉到眼前，回到開頭";
             raise.fallbackScene = menu ? "Level001" : "00. MainMenu";
             Log(path, menu ? "舉起雙手開始遊戲" : "舉起雙手回到主選單");
+        }
+
+        const string MenuMaterialPath = "Assets/Quest/Materials/QuestSceneMenu.mat";
+
+        /// <summary>視野右下角的小選單，可以直接跳到任何一個場景。順序照 Build Profiles：第一個是主選單，Ending 是結局，其他是關卡。</summary>
+        static void AddSceneMenu(string path, Camera cam, QuestHandSource source)
+        {
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(MenuMaterialPath);
+            if (mat == null)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(MenuMaterialPath));
+                mat = new Material(Shader.Find("Sprites/Default")) { color = Color.white };
+                AssetDatabase.CreateAsset(mat, MenuMaterialPath);
+            }
+            var names = Paths.Select(Path.GetFileNameWithoutExtension).ToArray();
+            var entries = new List<QuestSceneMenu.Entry>();
+            int level = 0;
+            for (int i = 0; i < names.Length; i++)
+            {
+                var e = new QuestSceneMenu.Entry { scene = names[i] };
+                if (i == 0) { e.kind = QuestSceneMenu.Kind.MainMenu; e.label = "主選單"; }
+                else if (names[i] == "Ending") { e.kind = QuestSceneMenu.Kind.Ending; e.label = "結局"; }
+                else { e.kind = QuestSceneMenu.Kind.Level; e.levelIndex = level; e.label = "第" + "一二三四五六七八九"[Mathf.Min(level, 8)] + "關"; level++; }
+                entries.Add(e);
+            }
+            var menu = new GameObject("Quest Scene Menu（右下角選場景）").AddComponent<QuestSceneMenu>();
+            menu.source = source;
+            menu.head = cam.transform;
+            menu.panelMaterial = mat;
+            menu.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            menu.entries = entries.ToArray();
+            Log(path, "右下角加上選場景的小按鈕：" + string.Join("、", entries.Select(e => e.label)));
         }
 
         static TextMesh MakeText(string name, Vector3 position, Quaternion rotation, float size, Color color)
