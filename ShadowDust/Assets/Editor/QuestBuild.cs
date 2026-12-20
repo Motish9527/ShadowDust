@@ -26,7 +26,7 @@ namespace ShadowDust.EditorTools
     /// </summary>
     public static class QuestBuild
     {
-        const string Scene = "Assets/Scenes/ShadowCubesQuest.unity";
+        const string Scene = "Assets/TestScenes/ShadowCubesQuest.unity";
         const string AppId = "com.shadowdust.handshadow";
         const string GameAppId = "com.shadowdust.jianxi"; // 《間隙》，跟手影原型分開裝，兩個可以同時在頭盔裡
 

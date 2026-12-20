@@ -6,10 +6,10 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 0
-    path: Assets/Scenes/ShadowCubes.unity
+    path: Assets/TestScenes/ShadowCubes.unity
     guid: f15fb7e6fdea74bddac0fffac03e5661
   - enabled: 0
-    path: Assets/Scenes/DustBox.unity
+    path: Assets/TestScenes/DustBox.unity
     guid: b7db100f26bbc44c494b58838cbfd349
   - enabled: 1
     path: Assets/01. Scenes/00. MainMenu.unity
