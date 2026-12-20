@@ -12,7 +12,8 @@ public class PuzzleCube : MonoBehaviour
         if (isSnapped || targetSlot == null)
             return;
 
-        float distance = Vector3.Distance(
+        // 只比較牆面上的位置：拼圖拖動時浮在牆前，吸附後才嵌進牆裡
+        float distance = Vector2.Distance(
             transform.position,
             targetSlot.position
         );
