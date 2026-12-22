@@ -1,10 +1,11 @@
-// 壁畫上的文字：顏色由 _Color 決定，形狀取自貼圖的 alpha。
+// 壁畫上的文字：顏色是 _Color 乘上貼圖顏色，形狀取自貼圖的 alpha。
+// 名字、標題的貼圖是純白，顏色就是 _Color；壁畫的眼淚由白轉黑，乘上去就是從顏料色流成黑色。
 // _MaskTex 為擦除遮罩（1 = 已擦掉），由 NameEraseController 在執行時更新；沒有指定時完整顯示。
 Shader "ShadowDust/Erasable Text"
 {
     Properties
     {
-        _MainTex ("Text (Alpha)", 2D) = "white" {}
+        _MainTex ("Text (Color × Alpha)", 2D) = "white" {}
         _Color ("Color", Color) = (0.1, 0.04, 0.02, 1)
         _MaskTex ("Erase Mask", 2D) = "black" {}
         _Visibility ("Visibility", Range(0, 1)) = 1
@@ -47,8 +48,8 @@ Shader "ShadowDust/Erasable Text"
 
             fixed4 frag(v2f i) : SV_Target
             {
-                fixed4 color = _Color;
-                color.a *= tex2D(_MainTex, i.uv).a * (1 - tex2D(_MaskTex, i.uv).r) * _Visibility;
+                fixed4 color = _Color * tex2D(_MainTex, i.uv);
+                color.a *= (1 - tex2D(_MaskTex, i.uv).r) * _Visibility;
                 UNITY_APPLY_FOG(i.fogCoord, color); // Level003 的濃霧要蓋住壁畫
                 return color;
             }
