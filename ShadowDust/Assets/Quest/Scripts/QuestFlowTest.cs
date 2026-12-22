@@ -152,6 +152,20 @@ public class QuestFlowTest : MonoBehaviour
         Check("Level003：吹氣後霧散開，看到壁畫", level03.State != Level03State.Fogged, $"{t:0.0} 秒後 {level03.State}，霧 {One<FogController>().Density:0.00}");
         yield return Shot("03_level003_mural");
         if (arduino) yield return ArduinoGrab();
+
+        // 頭盔麥克風的環境音常被算成小小的吹氣，沒辦法要求玩家安靜 7 秒；霧還是要長回來，換成問題後再吹一次
+        blow.simulatedBlow = 0.15f;
+        t = 0f;
+        while (level03.State != Level03State.QuestionHidden && t < 45f) { t += Time.deltaTime; yield return null; }
+        Check("Level003：一直有環境音，第二次霧還是會長回來", level03.State == Level03State.QuestionHidden && fogCtl.Density >= 0.99f,
+            $"{t:0.0} 秒後 {level03.State}，霧 {fogCtl.Density:0.00}");
+        yield return Shot("03_level003_second_fog");
+        blow.simulatedBlow = 1f;
+        t = 0f;
+        while (level03.State == Level03State.QuestionHidden && t < 10f) { t += Time.deltaTime; yield return null; }
+        blow.simulatedBlow = 0f;
+        Check("Level003：第二次霧吹散後開始擦字", level03.State == Level03State.Erasing, $"{t:0.0} 秒後 {level03.State}，霧 {fogCtl.Density:0.00}");
+        yield return Shot("03_level003_question");
         One<LevelCompletion>().Complete();
         yield return new WaitForSeconds(0.5f);
         yield return PassShown("Level003", "03_level003_pass");
@@ -336,17 +350,17 @@ public class QuestFlowTest : MonoBehaviour
         Check("右下角設定：按鈕在視野右下角，寫「設定」", v.z > 0f && v.x > 0.6f && v.x < 0.98f && v.y > 0.02f && v.y < 0.4f && menu.Label(0).text == "設定",
             $"畫面位置 ({v.x:0.00}, {v.y:0.00})，距離 {v.z:0.00}，字「{menu.Label(0).text}」");
 
-        // 轉頭 40 度、低頭 20 度，設定要留在原地
+        // 轉頭 40 度、低頭 20 度，設定要留在原地（面板掛在頭盔架上，主選單運鏡會帶著架子一起走，所以量相對頭盔架的位置）
         var cam = Camera.main.transform;
         Quaternion keep = cam.localRotation;
-        Vector3 before = menu.transform.position;
+        Vector3 before = menu.transform.localPosition;
         int placements = menu.Placements;
         for (float t = 0f; t < 0.6f; t += Time.unscaledDeltaTime)
         {
             cam.localRotation = keep * Quaternion.Euler(20f, 40f, 0f);
             yield return null;
         }
-        float moved = Vector3.Distance(before, menu.transform.position);
+        float moved = Vector3.Distance(before, menu.transform.localPosition);
         Vector3 turned = Camera.main.WorldToViewportPoint(menu.Button(0).position);
         Check("右下角設定：轉頭不會跟著轉", moved < 1e-4f && menu.Placements == placements,
             $"移動 {moved * 100f:0.000} cm，轉頭後畫面位置 ({turned.x:0.00}, {turned.y:0.00})");

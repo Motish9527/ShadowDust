@@ -85,6 +85,7 @@ public class QuestFogBlow : MonoBehaviour
     private float nextLog;
     private float push;
     private bool aimed;
+    private bool muralCleared;
     private MaterialPropertyBlock block;
     private StreamWriter csv;
     private float csvTime;
@@ -157,6 +158,7 @@ public class QuestFogBlow : MonoBehaviour
         {
             lastState = level.State;
             stateTime = 0f;
+            muralCleared = false;
         }
         stateTime += Time.deltaTime;
         float dt = Time.deltaTime;
@@ -166,7 +168,9 @@ public class QuestFogBlow : MonoBehaviour
 
         // 等著吹霧的階段才顯示提示；其他階段（看到壁畫之後、擦名字時）照樣可以吹，霧降到 0.6 看得到牆以後還能繼續吹散
         bool waitingForBlow = level.State == Level03State.Fogged || level.State == Level03State.QuestionHidden;
-        bool active = level.State != Level03State.Completed && !(waitingForBlow && stateTime < delay);
+        // 看壁畫時霧吹散一次就不再聽吹氣：環境音常被算成小小的吹氣，會讓霧永遠等不到「停止吹氣」、長不回來，關卡就卡住
+        if (level.State == Level03State.MuralRevealed && fog.Density <= 0f) muralCleared = true;
+        bool active = level.State != Level03State.Completed && !(waitingForBlow && stateTime < delay) && !muralCleared;
         bool showHelp = waitingForBlow && stateTime >= delay;
 
         float target = 0f;
