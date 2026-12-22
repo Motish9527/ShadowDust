@@ -56,6 +56,7 @@ public class Level03Controller : MonoBehaviour
             return;
         }
 
+        fog.RevealDensity = visibleDensity; // 霧在這個濃度剛好讓牆透出來，跟這裡的判定對齊
         ShowQuestion(false);
     }
 
@@ -88,6 +89,8 @@ public class Level03Controller : MonoBehaviour
             case Level03State.QuestionHidden:
                 if (IsWallVisible)
                 {
+                    // 擦字、寫字要看得到手、字和撲過來的觸手：房間濃霧會連手一起蓋掉，所以這時讓霧散光、不再回來
+                    fog.Dissipate();
                     erase.BeginErasing();
                     ChangeState(Level03State.Erasing);
                 }

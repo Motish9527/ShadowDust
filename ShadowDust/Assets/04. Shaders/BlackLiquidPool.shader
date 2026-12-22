@@ -27,6 +27,7 @@ Shader "ShadowDust/Black Liquid Pool"
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile_fog
             #include "BlackLiquid.cginc"
 
             float4 _ShapeScale;
@@ -41,6 +42,7 @@ Shader "ShadowDust/Black Liquid Pool"
                 float4 position : SV_POSITION;
                 float2 uv : TEXCOORD0;
                 float2 seed : TEXCOORD1;
+                UNITY_FOG_COORDS(2)
             };
 
             v2f vert(appdata_base v)
@@ -48,6 +50,7 @@ Shader "ShadowDust/Black Liquid Pool"
                 v2f o;
                 o.position = UnityObjectToClipPos(v.vertex);
                 o.uv = v.texcoord;
+                UNITY_TRANSFER_FOG(o, o.position);
                 // 依物件位置錯開，同一個材質用在不同地方時形狀才不會一樣
                 o.seed = mul(unity_ObjectToWorld, float4(0, 0, 0, 1)).xy * 0.37;
                 return o;
@@ -83,7 +86,9 @@ Shader "ShadowDust/Black Liquid Pool"
                 float2 tilt = -slope * 0.1 + p / max(length(p), 0.001) * lip * 0.9;
                 float3 normal = normalize(float3(tilt, 1));
 
-                return fixed4(shadeLiquid(normal), alpha);
+                fixed4 color = fixed4(shadeLiquid(normal), alpha);
+                UNITY_APPLY_FOG(i.fogCoord, color);
+                return color;
             }
             ENDCG
         }

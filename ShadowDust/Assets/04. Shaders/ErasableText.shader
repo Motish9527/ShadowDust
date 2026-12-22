@@ -21,6 +21,7 @@ Shader "ShadowDust/Erasable Text"
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile_fog
             #include "UnityCG.cginc"
 
             sampler2D _MainTex;
@@ -32,6 +33,7 @@ Shader "ShadowDust/Erasable Text"
             {
                 float4 position : SV_POSITION;
                 float2 uv : TEXCOORD0;
+                UNITY_FOG_COORDS(1)
             };
 
             v2f vert(appdata_base v)
@@ -39,6 +41,7 @@ Shader "ShadowDust/Erasable Text"
                 v2f o;
                 o.position = UnityObjectToClipPos(v.vertex);
                 o.uv = v.texcoord;
+                UNITY_TRANSFER_FOG(o, o.position);
                 return o;
             }
 
@@ -46,6 +49,7 @@ Shader "ShadowDust/Erasable Text"
             {
                 fixed4 color = _Color;
                 color.a *= tex2D(_MainTex, i.uv).a * (1 - tex2D(_MaskTex, i.uv).r) * _Visibility;
+                UNITY_APPLY_FOG(i.fogCoord, color); // Level003 的濃霧要蓋住壁畫
                 return color;
             }
             ENDCG

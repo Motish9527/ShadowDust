@@ -30,22 +30,19 @@ public class LevelArcTransition : LevelCutscene
     [SerializeField, Tooltip("照著牆面的燈；換布景前照上一關的牆，之後照這一關的牆")]
     private Light[] wallLights = new Light[0];
 
-    [SerializeField, Tooltip("不受燈光影響的霧（ShadowDust/Wall Fog），讓它跟著變暗；沒有就留空")]
-    private Renderer fog;
+    [SerializeField, Tooltip("這一關的房間濃霧：換布景時才進來，霧色不受燈光影響，要跟著變暗；沒有就留空")]
+    private FogController fog;
 
     [SerializeField]
     private ReflectionProbe reflectionProbe;
 
     private const float FlameOutBrightness = 0.5f;
-    private static readonly int LightColorId = Shader.PropertyToID("_LightColor");
-    private static readonly int DarkColorId = Shader.PropertyToID("_DarkColor");
 
     private Color ambient;
     private float[] wallLightIntensities;
     private Pose[] wallLightPoses;
     private Light[] torchLights;
     private ParticleSystem[] flames;
-    private MaterialPropertyBlock fogProperties;
     private bool isSwapped;
 
     protected override void OnCutsceneBegin()
@@ -68,6 +65,10 @@ public class LevelArcTransition : LevelCutscene
         SetActive(previousSet, true);
         SetActive(currentSet, false);
         FindTorches(previousSet);
+
+        // 上一關的牆沒有霧；換布景時趁暗讓霧進來
+        if (fog != null)
+            fog.Shown = false;
     }
 
     protected override void OnCutsceneEnd()
@@ -78,6 +79,8 @@ public class LevelArcTransition : LevelCutscene
         for (int i = 0; i < wallLights.Length; i++)
             wallLights[i].intensity = wallLightIntensities[i];
         SetFlames(true);
+        if (fog != null)
+            fog.Brightness = 1f;
 
         // 反射探針只在載入時拍一次，當時還是上一關的布景
         if (reflectionProbe != null)
@@ -102,21 +105,8 @@ public class LevelArcTransition : LevelCutscene
             torch.intensity *= level;
 
         SetFlames(level >= FlameOutBrightness);
-        TintFog(Mathf.Lerp(darkestAmbient * darkestAmbient, 1f, level)); // 霧比牆面亮，要壓得更暗
-    }
-
-    // FogController 每幀會重設 PropertyBlock，所以要在它之後加上顏色；轉場結束後自然恢復原色
-    private void TintFog(float amount)
-    {
-        if (fog == null || !isSwapped)
-            return;
-
-        fogProperties ??= new MaterialPropertyBlock();
-        fog.GetPropertyBlock(fogProperties);
-        Material material = fog.sharedMaterial;
-        fogProperties.SetColor(LightColorId, material.GetColor(LightColorId) * new Color(amount, amount, amount, 1f));
-        fogProperties.SetColor(DarkColorId, material.GetColor(DarkColorId) * new Color(amount, amount, amount, 1f));
-        fog.SetPropertyBlock(fogProperties);
+        if (fog != null)
+            fog.Brightness = Mathf.Lerp(darkestAmbient * darkestAmbient, 1f, level); // 霧比牆面亮，要壓得更暗
     }
 
     private void Swap()
@@ -128,6 +118,8 @@ public class LevelArcTransition : LevelCutscene
         SetActive(previousSet, false);
         SetActive(currentSet, true);
         FindTorches(currentSet);
+        if (fog != null)
+            fog.Shown = true;
 
         for (int i = 0; i < wallLights.Length; i++)
             wallLights[i].transform.SetPositionAndRotation(wallLightPoses[i].position, wallLightPoses[i].rotation);
