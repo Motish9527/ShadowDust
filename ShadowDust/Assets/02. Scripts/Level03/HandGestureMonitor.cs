@@ -116,6 +116,7 @@ public class HandGestureMonitor : MonoBehaviour
     private string DescribeFog()
     {
         string text = $"濃度 {fog.Density:P0}　";
+        if (fog.IsDissipating) return text + "已散開，不再恢復";
         if (fog.BlowStrength > 0f) return text + "吹氣中";
         if (fog.Density >= 1f) return text + "按住 F 吹散";
         return text + (fog.TimeUntilRecovery > 0f ? $"{fog.TimeUntilRecovery:F0} 秒後恢復" : "恢復中");

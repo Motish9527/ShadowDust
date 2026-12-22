@@ -27,6 +27,7 @@ Shader "ShadowDust/Black Liquid Line"
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile_fog
             #include "BlackLiquid.cginc"
 
             float _NoiseScale;
@@ -40,6 +41,7 @@ Shader "ShadowDust/Black Liquid Line"
                 float4 position : SV_POSITION;
                 float2 uv : TEXCOORD0;
                 float2 world : TEXCOORD1;
+                UNITY_FOG_COORDS(2)
             };
 
             v2f vert(appdata_base v)
@@ -47,6 +49,7 @@ Shader "ShadowDust/Black Liquid Line"
                 v2f o;
                 o.position = UnityObjectToClipPos(v.vertex);
                 o.uv = v.texcoord;
+                UNITY_TRANSFER_FOG(o, o.position);
                 o.world = mul(unity_ObjectToWorld, v.vertex).xy;
                 return o;
             }
@@ -77,7 +80,9 @@ Shader "ShadowDust/Black Liquid Line"
                 side = clamp(side + bump * _Bump, -0.98, 0.98);
                 float3 normal = float3(across * side, sqrt(1 - side * side));
 
-                return fixed4(shadeLiquid(normal), alpha);
+                fixed4 color = fixed4(shadeLiquid(normal), alpha);
+                UNITY_APPLY_FOG(i.fogCoord, color);
+                return color;
             }
             ENDCG
         }

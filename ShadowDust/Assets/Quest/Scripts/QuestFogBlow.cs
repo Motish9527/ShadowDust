@@ -12,20 +12,13 @@ using UnityEngine.Android;
 /// 吹氣強度跟音量成正比：比環境噪音高 onsetDb 開始算，再高 rangeDb 到滿，中間是直線，沒有門檻開關。
 /// 頻譜平坦度只用來把講話的強度壓低，不會整個擋掉，所以小口吹也會動。
 /// 強度再經過起落平滑（attack／release）變成「氣息」，吹得越大霧散得越快，停下來氣息慢慢收掉。
-/// 霧用 Quest 版著色器 ShadowDust/Wall Fog Quest：從頭對著牆的那一點先散開、正在吹時往外推開。
+/// 霧是整間墓室的濃霧（FogController），飄在空中的霧團（FogWisps）吹氣時會被推開。
 /// 麥克風沒有權限或開不起來時，退回舊做法：看到手就自己吹，關卡不會卡住。只在 Quest 場景裡用。
 /// </summary>
 public class QuestFogBlow : MonoBehaviour
 {
-    private static readonly int BlowPosId = Shader.PropertyToID("_BlowPos");
-    private static readonly int RadiusId = Shader.PropertyToID("_Radius");
-    private static readonly int GustId = Shader.PropertyToID("_Gust");
-    private static readonly int PushId = Shader.PropertyToID("_Push");
-
     public Level03Controller level;
     public FogController fog;
-    [Tooltip("霧的 Renderer（FogController 用的那個），材質要用 ShadowDust/Wall Fog Quest")]
-    public Renderer fogRenderer;
     public HandGestureDetector hands;
     [Tooltip("吹氣偵測；沒有就直接用看到手自動吹")]
     public MicBlowDetector mic;
@@ -55,16 +48,6 @@ public class QuestFogBlow : MonoBehaviour
     [Tooltip("氣息低於這個值就當作沒在吹，霧才會開始倒數恢復")]
     public float silence = 0.02f;
 
-    [Header("霧的樣子")]
-    [Tooltip("滿強度吹的時候，霧被往外推多遠（公尺）")]
-    public float pushMax = 1.4f;
-    [Tooltip("推開的時間常數（秒）")]
-    public float pushRise = 0.5f;
-    [Tooltip("停下來霧流回來的時間常數（秒）")]
-    public float pushFall = 2.5f;
-    [Tooltip("吹氣點跟著頭移動的時間常數（秒）")]
-    public float aimSmoothing = 0.25f;
-
     [Header("測試")]
     [Tooltip("大於等於 0 時不讀麥克風，直接用這個值當吹氣強度（自動測試用）")]
     public float simulatedBlow = -1f;
@@ -76,17 +59,12 @@ public class QuestFogBlow : MonoBehaviour
     public float Level { get; private set; }
     /// <summary>平滑後送進霧的氣息 0～1。</summary>
     public float Breath { get; private set; }
-    /// <summary>吹氣點（牆上的世界座標 xy）。</summary>
-    public Vector2 BlowPoint { get; private set; }
 
     private Level03State lastState;
     private float stateTime;
     private float startTime;
     private float nextLog;
-    private float push;
-    private bool aimed;
     private bool muralCleared;
-    private MaterialPropertyBlock block;
     private StreamWriter csv;
     private float csvTime;
 
@@ -194,46 +172,9 @@ public class QuestFogBlow : MonoBehaviour
         if (target <= 0f && Breath < silence) Breath = 0f;
         fog.SetExternalBlow(Breath >= silence ? Breath : 0f);
 
-        float pushTarget = Breath * pushMax;
-        float pushTau = pushTarget > push ? pushRise : pushFall;
-        push += (pushTarget - push) * (1f - Mathf.Exp(-dt / Mathf.Max(1e-3f, pushTau)));
-
         if (hint != null) hint.overrideText = showHelp && !UsingFallback ? blowHelp : "";
 
         WriteDebug(active, dt);
-    }
-
-    private void LateUpdate()
-    {
-        // FogController 在 Update 裡整塊覆寫 PropertyBlock，所以這裡在它之後補上 Quest 版的參數
-        if (fogRenderer == null) return;
-        Bounds b = fogRenderer.bounds;
-        Vector2 center = new Vector2(b.center.x, b.center.y);
-        Vector2 aim = center;
-        var cam = Camera.main;
-        if (cam != null)
-        {
-            Vector3 o = cam.transform.position, d = cam.transform.forward;
-            if (Mathf.Abs(d.z) > 0.1f)
-            {
-                float t = (b.center.z - o.z) / d.z;
-                if (t > 0f)
-                {
-                    Vector3 hit = o + d * t;
-                    aim = new Vector2(Mathf.Clamp(hit.x, b.min.x, b.max.x), Mathf.Clamp(hit.y, b.min.y, b.max.y));
-                }
-            }
-        }
-        BlowPoint = aimed ? Vector2.Lerp(BlowPoint, aim, 1f - Mathf.Exp(-Time.deltaTime / Mathf.Max(1e-3f, aimSmoothing))) : aim;
-        aimed = true;
-
-        block ??= new MaterialPropertyBlock();
-        fogRenderer.GetPropertyBlock(block);
-        block.SetVector(BlowPosId, new Vector4(BlowPoint.x, BlowPoint.y, 0f, 0f));
-        block.SetFloat(RadiusId, new Vector2(b.extents.x, b.extents.y).magnitude * 1.4f);
-        block.SetFloat(GustId, Breath);
-        block.SetFloat(PushId, push);
-        fogRenderer.SetPropertyBlock(block);
     }
 
     /// <summary>頭盔上調參數用：等吹氣時每 0.2 秒記一行 log，並把每一格寫進 persistentDataPath/fogblow_*.csv。</summary>
@@ -248,12 +189,12 @@ public class QuestFogBlow : MonoBehaviour
         {
             string path = Path.Combine(Application.persistentDataPath, $"fogblow_{System.DateTime.Now:yyyyMMdd_HHmmss}.csv");
             csv = new StreamWriter(path, false, new UTF8Encoding(false));
-            csv.WriteLine("t,db,floor_db,flatness,level,breath,density,push");
+            csv.WriteLine("t,db,floor_db,flatness,level,breath,density");
             csvTime = 0f;
             Debug.Log($"[QuestFogBlow] 讀數寫到 {path}");
         }
         csvTime += dt;
-        csv.WriteLine($"{csvTime:0.000},{mic.Db:0.0},{mic.NoiseFloorDb:0.0},{mic.Flatness:0.000},{Level:0.000},{Breath:0.000},{fog.Density:0.000},{push:0.00}");
+        csv.WriteLine($"{csvTime:0.000},{mic.Db:0.0},{mic.NoiseFloorDb:0.0},{mic.Flatness:0.000},{Level:0.000},{Breath:0.000},{fog.Density:0.000}");
         if (Time.time >= nextLog)
         {
             nextLog = Time.time + 0.2f;

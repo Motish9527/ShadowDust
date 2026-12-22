@@ -7,8 +7,8 @@ Material:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: WallFogQuest
-  m_Shader: {fileID: 4800000, guid: 979d65b88184c47209fe052fb44898d0, type: 3}
+  m_Name: FogWisp
+  m_Shader: {fileID: 4800000, guid: 90e856856afd4649b5fc7dcca55cf405, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -25,17 +25,11 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _Density: 1
-    - _Flow: 0
-    - _Gust: 0
-    - _Push: 0
-    - _Radius: 4
-    - _Scale: 0.35
-    - _Softness: 0.45
-    - _Spread: 0.22
+    - _Breakup: 0.45
+    - _NoiseScale: 2.5
+    - _NoiseSpeed: 0.04
+    - _Softness: 0.7
     m_Colors:
-    - _BlowPos: {r: 0, g: 0, b: 0, a: 0}
-    - _DarkColor: {r: 0.45, g: 0.42, b: 0.39, a: 1}
-    - _LightColor: {r: 0.74, g: 0.71, b: 0.66, a: 1}
+    - _Tint: {r: 0.7735849, g: 0.71885014, b: 0.71885014, a: 0.5}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

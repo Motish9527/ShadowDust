@@ -64,8 +64,6 @@ namespace ShadowDust.EditorTools
         static void Log(string path, string what) => Debug.Log($"[QuestScenes] {Path.GetFileNameWithoutExtension(path)}：{what}");
 
         const string QuestMicSettingsPath = "Assets/Quest/Settings/QuestMicSettings.asset";
-        const string QuestFogShader = "ShadowDust/Wall Fog Quest";
-        const string QuestFogMaterialPath = "Assets/Quest/Materials/WallFogQuest.mat";
 
         /// <summary>
         /// 頭盔麥克風用的吹氣設定：從 DustBox 的設定複製一份再改，DustBox 原檔不動。
@@ -88,23 +86,6 @@ namespace ShadowDust.EditorTools
             if (create) AssetDatabase.CreateAsset(s, QuestMicSettingsPath);
             else EditorUtility.SetDirty(s);
             return s;
-        }
-
-        /// <summary>霧改用 Quest 版著色器（從吹氣點散開、吹的時候往外推），顏色和雜訊參數照原本的材質。原材質不動。</summary>
-        static Material QuestFogMaterial(Material source)
-        {
-            var shader = Shader.Find(QuestFogShader);
-            if (shader == null) throw new System.Exception($"找不到著色器 {QuestFogShader}");
-            Directory.CreateDirectory(Path.GetDirectoryName(QuestFogMaterialPath));
-            var m = AssetDatabase.LoadAssetAtPath<Material>(QuestFogMaterialPath);
-            bool create = m == null;
-            if (create) m = new Material(shader);
-            if (source != null && source != m) m.CopyPropertiesFromMaterial(source); // 每次照原材質重抄，檔案（GUID）不變
-            m.shader = shader;
-            m.name = "WallFogQuest";
-            if (create) AssetDatabase.CreateAsset(m, QuestFogMaterialPath);
-            else EditorUtility.SetDirty(m);
-            return m;
         }
 
         static void Convert(string path, bool isFirst)
@@ -241,10 +222,7 @@ namespace ShadowDust.EditorTools
                 blow.hint = hint;
                 blow.mic = level03.gameObject.AddComponent<ShadowDust.DustBox.MicBlowDetector>();
                 blow.mic.settings = QuestMicSettings();
-                blow.fogRenderer = new SerializedObject(blow.fog).FindProperty("fogRenderer").objectReferenceValue as Renderer;
-                if (blow.fogRenderer == null) throw new System.Exception($"{path} 的 FogController 沒有 Fog Renderer");
-                blow.fogRenderer.sharedMaterial = QuestFogMaterial(blow.fogRenderer.sharedMaterial);
-                Log(path, "加上對著頭盔吹氣吹霧（麥克風強度直線對應，霧從頭對著的地方散開；沒權限時看到手自動吹）");
+                Log(path, "加上對著頭盔吹氣吹霧（麥克風強度直線對應，吹氣時把房間的濃霧吹散；沒權限時看到手自動吹）");
             }
             var attack = One<ShadowAttackController>();
             if (attack != null)
