@@ -38,6 +38,9 @@ public class ArduinoLink : MonoBehaviour
     /// <summary>電腦上的中繼有回應（Arduino 不一定有接）。</summary>
     public static bool RelayFound => instance != null && instance.relay != null;
 
+    /// <summary>給設定面板看的連線狀態。</summary>
+    public static string StatusText => Connected ? "Arduino 已連上" : RelayFound || SerialOpen ? "Arduino 沒訊號" : "Arduino 未連線";
+
     /// <summary>Unity 自己開著 Arduino 的序列埠（用 Link 在電腦上玩時）。</summary>
     public static bool SerialOpen => instance != null && instance.serial.IsOpen;
 

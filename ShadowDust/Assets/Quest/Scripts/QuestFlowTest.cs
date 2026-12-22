@@ -271,11 +271,26 @@ public class QuestFlowTest : MonoBehaviour
         Check($"{level}：弧形轉場在播，頭盔架跟著運鏡", arc.IsPlaying && cut.Following && cut.SkipHeld == 0f,
             $"播放 {arc.IsPlaying}，跟著 {cut.Following}，累計 {cut.SkipHeld:0.0} 秒");
         yield return Shot(level.ToLower() + "_arc");
-        fake.Offset = Raised;
-        float waited = 0f;
-        while (arc.IsPlaying && waited < 10f) { waited += Time.deltaTime; yield return null; }
-        yield return new WaitForSeconds(1f);
         var rig = One<QuestRig>();
+        rig.Align(Vector3.zero, Quaternion.identity); // 模擬頭盔戴上後的對位剛好落在運鏡中
+        yield return null;
+        yield return new WaitForEndOfFrame();
+        Check($"{level}：運鏡中頭盔架大小維持 1", cut.Following && Mathf.Approximately(rig.transform.localScale.x, cut.followScale), $"大小 {rig.transform.localScale.x}");
+        fake.Offset = Raised;
+        // 運鏡結束那一刻頭轉向旁邊 30 度，關卡不能跟著歪
+        var eye = Camera.main.transform;
+        Quaternion straight = eye.localRotation;
+        float waited = 0f;
+        while (cut.Following && waited < 10f)
+        {
+            eye.localRotation = Quaternion.Euler(0f, 30f, 0f) * straight;
+            waited += Time.deltaTime;
+            yield return null;
+        }
+        eye.localRotation = straight;
+        yield return new WaitForSeconds(1f);
+        float off = Mathf.DeltaAngle(rig.transform.eulerAngles.y, 0f);
+        Check($"{level}：運鏡結束時看旁邊，牆和手不會歪", Mathf.Abs(off) < 1f, $"頭盔架偏 {off:0.0} 度（頭當時偏 30 度）");
         var spot = rig.customSpot ? rig.headPosition : rig.settings.questHeadPosition;
         Check($"{level}：轉場結束回到這一關玩的位置", !arc.IsPlaying && !cut.Following && Vector3.Distance(Camera.main.transform.position, spot) < 0.05f,
             $"{waited:0.0} 秒，頭 {Camera.main.transform.position}，預定 {spot}，大小 {rig.transform.localScale.x}");
@@ -375,6 +390,8 @@ public class QuestFlowTest : MonoBehaviour
         Check("右下角設定：靈敏度越高吹氣越容易推動霧", g8 > 1.8f && o8 < 0f && g2 < 0.6f, $"8 格強度 x{g8:0.00}、門檻 {o8:0.0} dB；2 格強度 x{g2:0.00}");
 
         // 充氣開關：預設不充氣，戳一下變會充氣，再戳回來
+        Check("右下角設定：看得到 Arduino 連線狀態，按了沒反應", menu.Label(QuestSceneMenu.StatusIndex).text == ArduinoLink.StatusText
+            && Tap(QuestSceneMenu.StatusIndex) != QuestSceneMenu.StatusIndex && menu.Open, $"「{menu.Label(QuestSceneMenu.StatusIndex).text}」，連上 {ArduinoLink.Connected}");
         string air0 = menu.Label(QuestSceneMenu.AirIndex).text;
         Tap(QuestSceneMenu.AirIndex);
         bool airOn = !ArduinoLink.NoAir && menu.Label(QuestSceneMenu.AirIndex).text == "會充氣";

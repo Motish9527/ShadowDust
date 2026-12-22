@@ -101,19 +101,20 @@ public class QuestCutscene : MonoBehaviour
     private void Begin()
     {
         Following = true;
+        rig.Suspended = true;
         savedCustom = rig.customSpot;
         savedPosition = rig.headPosition;
         savedYaw = rig.headYaw;
         savedScale = rig.transform.localScale.x;
         headYawAtStart = Yaw(head.localRotation * Vector3.forward);
-        rig.transform.localScale = Vector3.one * followScale;
         Debug.Log("[QuestCutscene] 開始運鏡，頭盔架跟著運鏡走");
     }
 
     /// <summary>眼睛放到運鏡位置；水平方向照運鏡轉，玩家自己的轉頭照樣有效。</summary>
     private void Follow()
     {
-        float s = rig.transform.localScale.x;
+        float s = followScale; // 每一格都設：中途被改回關卡的 7 倍時，轉頭會晃得很大
+        rig.transform.localScale = Vector3.one * s;
         var rotation = Quaternion.Euler(0f, Yaw(shot.forward) - headYawAtStart, 0f);
         rig.transform.SetPositionAndRotation(shot.position - rotation * (head.localPosition * s), rotation);
     }
@@ -121,11 +122,12 @@ public class QuestCutscene : MonoBehaviour
     private void End()
     {
         Following = false;
+        rig.Suspended = false;
         rig.customSpot = savedCustom;
         rig.headPosition = savedPosition;
         rig.headYaw = savedYaw;
         rig.transform.localScale = Vector3.one * savedScale;
-        rig.Align(head.localPosition, head.localRotation);
+        rig.AlignToRoom(head.localPosition, head.localRotation); // 面向用記住的正面，不管這一刻在看哪裡
         Debug.Log("[QuestCutscene] 運鏡結束，回到關卡位置");
     }
 

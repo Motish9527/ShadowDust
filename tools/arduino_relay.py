@@ -96,11 +96,18 @@ def main():
     if sys.stdin and sys.stdin.isatty():
         threading.Thread(target=read_keyboard, daemon=True).start()
 
+    blocked = set()
+
     def send_game(text, ip):
         try:
             udp.sendto(text.encode("utf-8"), (ip, GAME_PORT))
-        except OSError:
-            pass
+        except OSError as e:
+            # Mac 沒開「區域網路」權限時，傳到頭盔會一直失敗（Errno 65），遊戲那邊就顯示未連線
+            if ip != "255.255.255.255" and ip not in blocked:
+                blocked.add(ip)
+                print(f"[中繼] 傳不到遊戲 {ip}：{e}。Mac 請到 系統設定 → 隱私權與安全性 → 區域網路，打開執行這個程式的 App", flush=True)
+        else:
+            blocked.discard(ip)
 
     def send_all(text):
         now = time.time()

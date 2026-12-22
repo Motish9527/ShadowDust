@@ -73,6 +73,8 @@ public class QuestRaiseHands : MonoBehaviour
             return;
 
         done = true;
+        if (action == Action.StartGame && head != null)
+            QuestRig.RememberFacing(head.localRotation); // 看著標題舉手，這時最可能是正對前方
         Debug.Log($"[QuestRaiseHands] 雙手舉到眼前（{Describe(source, head)}）→ {action}");
         if (action == Action.StartGame && menu != null)
         {

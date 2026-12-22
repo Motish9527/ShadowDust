@@ -23,9 +23,9 @@ public class QuestSceneMenu : QuestPokePanel
 
     public Entry[] entries;
 
-    // 按鈕編號：0 設定開關、1 －、2 靈敏度數字、3 ＋、4 拉力－、5 拉力數字、6 拉力＋、7 充氣開關、8.. 場景
+    // 按鈕編號：0 設定開關、1 －、2 靈敏度數字、3 ＋、4 拉力－、5 拉力數字、6 拉力＋、7 充氣開關、8 Arduino 狀態（只顯示）、9.. 場景
     public const int MinusIndex = 1, ValueIndex = 2, PlusIndex = 3;
-    public const int TensionMinusIndex = 4, TensionValueIndex = 5, TensionPlusIndex = 6, AirIndex = 7, FirstScene = 8;
+    public const int TensionMinusIndex = 4, TensionValueIndex = 5, TensionPlusIndex = 6, AirIndex = 7, StatusIndex = 8, FirstScene = 9;
 
     static readonly Color MeterColor = new Color(1f, 0.7f, 0.25f, 0.95f);
 
@@ -46,11 +46,12 @@ public class QuestSceneMenu : QuestPokePanel
         Make(TensionValueIndex, "", new Vector2(0f, 2 * Row), new Vector2(middle, buttonSize.y), "拉力");
         Make(TensionPlusIndex, "＋", new Vector2(half, 2 * Row), new Vector2(side, buttonSize.y), "拉力＋");
         Make(AirIndex, "", new Vector2(0f, 3 * Row), buttonSize, "充氣開關");
+        Make(StatusIndex, "", new Vector2(0f, 4 * Row), buttonSize, "Arduino 狀態");
         string current = SceneManager.GetActiveScene().name;
         for (int k = 0; k < entries.Length; k++)
         {
             string label = entries[k].scene == current ? "● " + entries[k].label : entries[k].label;
-            Make(FirstScene + k, label, new Vector2(0f, (4 + k) * Row), buttonSize);
+            Make(FirstScene + k, label, new Vector2(0f, (5 + k) * Row), buttonSize);
         }
 
         // 靈敏度數字下面的音量條：吹氣時看得到現在吹多大
@@ -71,20 +72,22 @@ public class QuestSceneMenu : QuestPokePanel
         blow = FindAnyObjectByType<QuestFogBlow>();
         ShowValue();
         ShowTension();
+        ShowStatus();
         ShowAir();
         SetOpen(false);
     }
 
-    protected override bool IsPressable(int i) => i != ValueIndex && i != TensionValueIndex;
+    protected override bool IsPressable(int i) => i != ValueIndex && i != TensionValueIndex && i != StatusIndex;
     protected override bool Blocked => loading;
     protected override bool IsCurrent(int i) => i >= FirstScene && entries[i - FirstScene].scene == SceneManager.GetActiveScene().name;
     protected override void WhileOpen()
     {
         UpdateMeter();
         ShowTension();
+        ShowStatus();
     }
 
-    /// <summary>1／3 = 靈敏度減／加，4／6 = 拉力鬆／緊，7 = 充氣開關，8.. = 跳到 entries[i - 8]。</summary>
+    /// <summary>1／3 = 靈敏度減／加，4／6 = 拉力鬆／緊，7 = 充氣開關，9.. = 跳到 entries[i - 9]。</summary>
     protected override void OnPress(int i)
     {
         if (i == MinusIndex || i == PlusIndex)
@@ -114,6 +117,15 @@ public class QuestSceneMenu : QuestPokePanel
     private void ShowValue() => labels[ValueIndex].text = $"靈敏度 {QuestMicSensitivity.Value}";
 
     private void ShowAir() => labels[AirIndex].text = ArduinoLink.NoAir ? "不充氣" : "會充氣";
+
+    /// <summary>Arduino 有沒有接上：已連上（綠）、電腦有回應但 Arduino 沒訊號（黃）、完全沒連上（紅）。面板開著時一直更新。</summary>
+    private void ShowStatus()
+    {
+        var label = labels[StatusIndex];
+        string text = ArduinoLink.StatusText;
+        if (label.text != text) label.text = text;
+        label.color = ArduinoLink.Connected ? new Color(0.45f, 1f, 0.55f) : ArduinoLink.RelayFound || ArduinoLink.SerialOpen ? new Color(1f, 0.8f, 0.3f) : new Color(1f, 0.5f, 0.45f);
+    }
 
     /// <summary>拉力：累計微調秒數（正 = 比開機時緊）；Arduino 沒接上或正在拉時顯示原因。</summary>
     private void ShowTension()
