@@ -1,6 +1,8 @@
 // 影子之名 — 第二版・360 度伺服專用（Arduino Mega 2560）
 // 回饋重點：充氣束縛＋掙脫。沒有震動、沒有風扇。氣囊掙脫後保持鼓著，e 或 z 才放氣。
-// 充氣需要氣壓感測器（A0）和斷電會打開的洩氣電磁閥（腳位 9）；AIR_READY 沒改成 true 之前，任何指令都不會打氣。
+// 充氣需要氣壓感測器（A0）和斷電會打開的洩氣電磁閥（腳位 9）；AIR_READY 是 true 時照壓力打氣。
+// 目前是「計時打氣實驗」（AIR_TIMED）：沒有感測器，每次最多打 3 秒、每輪最多 10 秒，到了就停。
+// 不知道壓力、也不會自己放氣：氣囊只能空著放桌上，不能綁在人身上；玩完要手動拔管放氣，再輸入 z 歸零。
 // 電源：伺服吃 6V 變壓器，氣泵吃 12V 變壓器，Arduino／陀螺儀吃 USB。
 // 吹氣改由 VR 頭盔的麥克風在 Unity 裡偵測，Arduino 不接麥克風。
 // 只需要 Arduino IDE 內建的 Servo 和 Wire。
@@ -30,7 +32,7 @@
 //   STRUGGLE 是掙脫進度 0–100（%）
 //   AIR_READY 是 true 時，行尾多一欄 KPA:2.35
 //   事件：EVENT:READY / EVENT:ESCAPE / EVENT:TIMEOUT / EVENT:AIRFULL（累積時間用完）
-//   氣壓：EVENT:AIRLOCK 沒裝感測器不打氣 / AIRWAIT 還在歸零或放氣 / AIROK 到目標壓力 / AIREMPTY 放完了
+//   氣壓：EVENT:AIRLOCK 打氣關閉或鎖住 / AIRWAIT 還在歸零或放氣 / AIROK 到目標壓力 / AIREMPTY 放完了
 //         EVENT:AIROVER 壓力過高 / AIRSENSOR 感測器異常 / AIRLEAK 打很久壓力沒上升（這三種會停泵、放氣、鎖住，輸入 z 才解除）
 
 #include <Wire.h>
@@ -46,7 +48,10 @@ const int VENT = 9;                     // 洩氣電磁閥 MOS 的訊號：HIGH 
 const int PRESSURE_PIN = A0;            // 氣壓感測器 MPX5050GP；A0 和 GND 之間加一顆 100k 電阻，線掉了才會讀到 0
 
 // ---------- 氣壓保護 ----------
-const bool AIR_READY = false;           // 感測器和洩氣閥都裝好、測過之後才改成 true。false 時完全不會打氣
+const bool AIR_READY = false;           // 感測器和洩氣閥都裝好、測過之後才改成 true。false 時不看壓力
+const bool AIR_TIMED = true;            // 計時打氣實驗：AIR_READY 是 false 時也能打氣，只靠時間停。改成 false 就完全不打氣
+const unsigned long TIMED_MS_MAX = 3000;      // 計時打氣：單次上限 3 秒（P 指令和整套測試 q 也不能超過）
+const unsigned long TIMED_TOTAL_MAX = 10000;  // 計時打氣：每輪累積上限 10 秒，輸入 z 才歸零
 const float PRESS_MAX = 5.0;            // 上限（kPa），超過就停泵放氣；故意不能用指令改
 float PRESS_TARGET = 3.0;               // 打到這個壓力就停（kPa，3 kPa 約 22 mmHg），用 H 指令調整
 const float PRESS_EMPTY = 0.5;          // 低於這個算放完了
@@ -136,9 +141,9 @@ void startDrain() {                      // z：放氣，等壓力降下來才�
   draining = true; emptyStart = millis();
 }
 void airUpdate() {                       // 每 10 毫秒看一次氣壓；伺服在動、整套測試中也會執行
+  if (pumping && millis() - pumpStart >= pumpLen) pumpStop();   // 時間上限永遠有效，沒有感測器也一樣
   if (!AIR_READY || millis() - lastAir < 10) return;
   lastAir = millis();
-  if (pumping && millis() - pumpStart >= pumpLen) pumpStop();   // 時間上限永遠有效
 
   long sum = 0;
   for (int i = 0; i < 4; i++) sum += analogRead(PRESSURE_PIN);
@@ -170,13 +175,15 @@ void airUpdate() {                       // 每 10 毫秒看一次氣壓；伺�
 
 void pumpOnce() {
   if (pumping) return;                   // 已經在打了，不重複
-  if (!AIR_READY) { Serial.println("EVENT:AIRLOCK"); return; }
+  if (!AIR_READY && !AIR_TIMED) { Serial.println("EVENT:AIRLOCK"); return; }
   if (airFault) { Serial.println("EVENT:AIRLOCK"); return; }
-  if (!zeroed || draining) { Serial.println("EVENT:AIRWAIT"); return; }
-  if (kpa >= PRESS_TARGET) { Serial.println("EVENT:AIROK"); return; }
+  if (AIR_READY && (!zeroed || draining)) { Serial.println("EVENT:AIRWAIT"); return; }
+  if (AIR_READY && kpa >= PRESS_TARGET) { Serial.println("EVENT:AIROK"); return; }
   unsigned long ms = min(PUMP_MS, PUMP_MS_MAX);
-  if (airTotal >= AIR_TOTAL_MAX) { Serial.println("EVENT:AIRFULL"); return; }
-  if (airTotal + ms > AIR_TOTAL_MAX) ms = AIR_TOTAL_MAX - airTotal;   // 只打到剩下的額度
+  unsigned long total = AIR_TOTAL_MAX;
+  if (!AIR_READY) { ms = min(ms, TIMED_MS_MAX); total = TIMED_TOTAL_MAX; }   // 計時打氣：上限比較短
+  if (airTotal >= total) { Serial.println("EVENT:AIRFULL"); return; }
+  if (airTotal + ms > total) ms = total - airTotal;   // 只打到剩下的額度
   ventClose();
   digitalWrite(PUMP, HIGH);
   pumping = true; pumpStart = millis(); pumpLen = ms;
@@ -296,7 +303,8 @@ void printSettings() {                  // 把目前的數字印出來，調好�
   Serial.print(" SHAKE_THRESHOLD="); Serial.print(SHAKE_THRESHOLD, 2);
   Serial.print(" SHAKE_NEEDED="); Serial.print(SHAKE_NEEDED);
   Serial.print(" AIR_USED=");    Serial.print(airTotal);
-  Serial.print(" AIR_READY=");   Serial.print(AIR_READY ? 1 : 0);
+  Serial.print(" AIR_READY=");   Serial.print(AIR_READY || AIR_TIMED ? 1 : 0);   // 1＝會打氣（遊戲靠這個判斷）
+  Serial.print(" AIR_TIMED=");   Serial.print(!AIR_READY && AIR_TIMED ? 1 : 0);
   Serial.print(" PRESS_TARGET="); Serial.print(PRESS_TARGET, 1);
   Serial.print(" PRESS_MAX=");   Serial.print(PRESS_MAX, 1);
   Serial.print(" ZEROED=");      Serial.print(zeroed ? 1 : 0);
