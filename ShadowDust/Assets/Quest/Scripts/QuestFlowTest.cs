@@ -335,6 +335,24 @@ public class QuestFlowTest : MonoBehaviour
             Check($"{level}：兩隻手的掌心投到壁畫上", gesture.Left.IsAvailable && gesture.Right.IsAvailable,
                 $"左 {gesture.Left.PalmPosition} {gesture.Left.Gesture}，右 {gesture.Right.PalmPosition} {gesture.Right.Gesture}");
         yield return Shot(level.ToLower());
+
+        // 玩家不能移動燈：雙手捏住一起移動，燈留在原位，牆上也沒有「移動燈」的說明
+        if (fake != null)
+        {
+            Vector3 lamp = projector.spot.transform.position, offset = fake.Offset;
+            fake.PinchLeft = fake.PinchRight = true;
+            for (float t = 0f; t < 1.2f; t += Time.deltaTime)
+            {
+                fake.Offset = offset + new Vector3(0.1f * Mathf.Clamp01(t - 0.6f), 0f, 0f);
+                yield return null;
+            }
+            float moved = Vector3.Distance(projector.spot.transform.position, lamp);
+            string wall = One<QuestHint>().text.text;
+            fake.PinchLeft = fake.PinchRight = false;
+            fake.Offset = offset;
+            Check($"{level}：雙手捏住移動，燈不會動，牆上沒有說明", moved < 1e-4f && !wall.Contains("移動燈"), $"移動 {moved:0.0000}，牆上「{wall}」");
+            yield return new WaitForSeconds(0.3f);
+        }
     }
 
     /// <summary>右下角設定：在視野右下、轉頭不會跟著走、戳開後可以調麥克風靈敏度、字放得進按鈕、戳第二關就跳過去。</summary>

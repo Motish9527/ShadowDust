@@ -221,21 +221,10 @@ namespace ShadowDust.EditorTools
             if (mediaPipeGo.transform.childCount == 0 && mediaPipeGo.GetComponents<Component>().Length == 1)
                 Object.DestroyImmediate(mediaPipeGo);
 
-            // 拼圖關卡兩隻手都會捏，不放「雙手捏住移動燈」，免得抓拼圖時燈跑掉
-            QuestLightGrab grab = null;
-            if (One<PuzzleCube>() == null)
-            {
-                grab = new GameObject("Quest Light Grab").AddComponent<QuestLightGrab>();
-                grab.settings = settings;
-                grab.source = source;
-                grab.spot = projector.spot;
-            }
-
             var hint = MakeText("Quest Hint", new Vector3(0f, 3.4f, -0.2f), Quaternion.identity, 0.07f, new Color(0.2f, 0.1f, 0.04f)).gameObject.AddComponent<QuestHint>();
             hint.source = source;
-            hint.grab = grab;
             hint.text = hint.GetComponent<TextMesh>();
-            hint.help = grab != null ? "雙手同時捏住拇指和食指，可以移動燈" : "";
+            hint.help = ""; // 《間隙》不讓玩家移動燈（QuestLightGrab 只留在手影原型）
 
             var message = MakeText("Quest Wall Message（過關文字）", new Vector3(0f, 0.6f, -0.3f), Quaternion.identity, 0.2f, new Color(0.1f, 0.05f, 0.02f)).gameObject.AddComponent<QuestWallMessage>();
             message.text = message.GetComponent<TextMesh>();
