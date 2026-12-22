@@ -125,7 +125,8 @@ def main():
             return
         try:
             ser.write(text.encode("utf-8"))
-            print(f"[{source} → Arduino] {text}", flush=True)
+            if text != "c":  # 充氣校準按住時每 0.1 秒送一次 c，不印
+                print(f"[{source} → Arduino] {text}", flush=True)
         except (OSError, serial.SerialException) as e:
             print(f"[中繼] 寫入序列埠失敗：{e}", flush=True)
 

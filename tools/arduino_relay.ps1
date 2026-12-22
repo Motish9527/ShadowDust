@@ -80,7 +80,8 @@ function Write-Arduino {
     }
     try {
         $serial.Write($Text)
-        Write-Host "[$From → Arduino] $Text" -ForegroundColor Cyan
+        # 充氣校準按住時每 0.1 秒送一次 c，不印
+        if ($Text -cne 'c') { Write-Host "[$From → Arduino] $Text" -ForegroundColor Cyan }
     } catch {
         Write-Host "[中繼] 寫入序列埠失敗：$($_.Exception.Message)" -ForegroundColor Red
     }

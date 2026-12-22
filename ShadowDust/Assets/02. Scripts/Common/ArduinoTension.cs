@@ -52,4 +52,20 @@ public static class ArduinoTension
         Debug.Log($"[ArduinoTension] {(dir > 0 ? "收緊" : "放鬆")} {StepMs} ms，累計 {TotalMs} ms（WIND_MS 還原成 {wind}）");
         return true;
     }
+
+    /// <summary>
+    /// 拉繩抽一下（模仿被攻擊），結束時回到全鬆，不會改到上面微調好的位置。
+    /// pullMs：收線轉幾毫秒，越大拉越多。hold：拉住 0.15 秒再放（j，比較猛）；false 是拉了馬上放（l r，比較輕）。
+    /// 跟微調一樣暫時改 WIND_MS，用完還原；Arduino 沒接上、拉繩不在全鬆、束縛中或上一個還沒轉完時不做，回傳 false。
+    /// </summary>
+    public static bool Twitch(int pullMs, bool hold)
+    {
+        if (!CanAdjust || pullMs <= 0) return false;
+        int wind = ArduinoLink.WindMs;
+        float seconds = (pullMs * 2 + (hold ? 150 : 0)) / 1000f + 0.15f;
+        ArduinoLink.IgnoreSettingsFor(seconds + 0.5f);
+        busyUntil = Time.unscaledTime + seconds;
+        ArduinoLink.SendText(hold ? $"W{pullMs}jW{wind}" : $"W{pullMs}lrW{wind}");
+        return true;
+    }
 }

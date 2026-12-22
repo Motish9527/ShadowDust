@@ -54,8 +54,8 @@ public class ArduinoLink : MonoBehaviour
     /// <summary>掙脫進度 0–100。</summary>
     public static int Struggle { get; private set; }
 
-    /// <summary>Arduino 目前的 WIND_MS（從全鬆到全緊轉幾毫秒），從 "SET:" 那行讀到；還沒讀到時是程式預設的 600。</summary>
-    public static int WindMs { get; private set; } = 600;
+    /// <summary>Arduino 目前的 WIND_MS（從全鬆到全緊轉幾毫秒），從 "SET:" 那行讀到；還沒讀到時是程式預設的 5000。</summary>
+    public static int WindMs { get; private set; } = 5000;
 
     const string NoAirKey = "ArduinoNoAir2"; // 預設改成會充氣時換了名字，頭盔裡以前存的「不充氣」不會留下來
 
@@ -82,11 +82,39 @@ public class ArduinoLink : MonoBehaviour
     /// <summary>可以送 b（束縛拉繩）：允許充氣，或確定氣泵鎖住、只會拉繩。</summary>
     public static bool CanBind => !NoAir || PumpLocked;
 
+    /// <summary>氣泵正在打氣（Arduino 每 0.1 秒回報的 PUMP:1）。</summary>
+    public static bool Pumping { get; private set; }
+
+    /// <summary>這次充氣校準累積打了幾毫秒：Arduino 停泵時回報的 EVENT:CAL=，z 或重開機後歸零。</summary>
+    public static int CalUsedMs { get; private set; }
+
+    /// <summary>板子上的程式支援充氣校準（SET: 裡有 AIR_CAL=）。舊版程式沒有，要重燒 shadow_rope。</summary>
+    public static bool CalSupported { get; private set; }
+
+    const string AirCalKey = "ArduinoAirCalMs";
+
+    /// <summary>
+    /// 這位玩家校準好的充氣時間（毫秒，0＝沒校準）。Arduino 收到 K 之後，束縛（b）期間一直打氣，這位玩家累積不超過這麼久。
+    /// 會存起來；Arduino 重開機後從 SET: 的 AIR_CAL= 發現不一樣，自動再送一次 K。
+    /// </summary>
+    public static int AirCalMs
+    {
+        get => Mathf.Max(0, PlayerPrefs.GetInt(AirCalKey, 0));
+        set
+        {
+            value = Mathf.Max(0, value);
+            PlayerPrefs.SetInt(AirCalKey, value);
+            PlayerPrefs.Save();
+            Debug.Log($"[ArduinoLink] 充氣時間 {value} 毫秒" + (value == 0 ? "（沒校準）" : ""));
+            SendText("K" + value);
+        }
+    }
+
     /// <summary>送一個指令字母給 Arduino（例如 'b' 束縛開始）。中繼不在時直接丟掉。</summary>
     public static void Send(char command) => SendText(command.ToString());
 
-    /// <summary>送一串指令給 Arduino，例如 "W100l"。中繼不在時直接丟掉。</summary>
-    public static void SendText(string commands)
+    /// <summary>送一串指令給 Arduino，例如 "W100l"。中繼不在時直接丟掉。quiet：不記 log（充氣校準每 0.1 秒送的 c）。</summary>
+    public static void SendText(string commands, bool quiet = false)
     {
         if (instance == null || string.IsNullOrEmpty(commands)) return;
         if (commands.IndexOf('b') >= 0 && !CanBind)
@@ -97,17 +125,17 @@ public class ArduinoLink : MonoBehaviour
         }
         if (instance.serial.IsOpen)
         {
-            Debug.Log($"[ArduinoLink] 送出 {commands}（{instance.serial.PortName}）");
+            if (!quiet) Debug.Log($"[ArduinoLink] 送出 {commands}（{instance.serial.PortName}）");
             instance.serial.Write(commands);
         }
         else if (instance.relay != null)
         {
-            Debug.Log($"[ArduinoLink] 送出 {commands}（中繼）");
+            if (!quiet) Debug.Log($"[ArduinoLink] 送出 {commands}（中繼）");
             instance.SendRaw("CMD:" + commands, instance.relay);
         }
         else
         {
-            Debug.Log($"[ArduinoLink] 沒接上 Arduino（序列埠和中繼都沒有），指令 {commands} 沒送出");
+            if (!quiet) Debug.Log($"[ArduinoLink] 沒接上 Arduino（序列埠和中繼都沒有），指令 {commands} 沒送出");
             return;
         }
         // 照送出的指令推算拉繩現在是不是在「全鬆」位置（Arduino 不會回報 level）
@@ -151,6 +179,7 @@ public class ArduinoLink : MonoBehaviour
     float ignoreSettingsUntil;
     bool gotSettings;
     float nextAskSettings;
+    float nextCalSync;
     readonly ArduinoSerial serial = new ArduinoSerial();
     bool greetSerial;
 
@@ -289,6 +318,8 @@ public class ArduinoLink : MonoBehaviour
     void ForgetSettings()
     {
         PumpLocked = false;
+        CalSupported = false;
+        Pumping = false;
         gotSettings = false;
         nextAskSettings = 0f;
     }
@@ -306,7 +337,9 @@ public class ArduinoLink : MonoBehaviour
             var name = line.Substring(6);
             Debug.Log("[ArduinoLink] Arduino 事件 " + name);
             if (name == "READY" || name == "ESCAPE" || name == "TIMEOUT") Loose = true;
-            if (name == "READY") ForgetSettings(); // 重開機後設定回到程式裡的數字，再問一次
+            if (name == "READY") { ForgetSettings(); CalUsedMs = 0; } // 重開機後設定回到程式裡的數字，再問一次
+            if (name.StartsWith("CAL="))
+                CalUsedMs = Mathf.Max(0, ParseInt(name, 4));
             EventReceived?.Invoke(name);
             return;
         }
@@ -316,6 +349,19 @@ public class ArduinoLink : MonoBehaviour
             lastArduinoLine = Time.unscaledTime;
             gotSettings = true;
             PumpLocked = line.Contains(" AIR_READY=0");
+            int cal = line.IndexOf(" AIR_CAL=");
+            CalSupported = cal >= 0;
+            if (CalSupported)
+            {
+                int used = line.IndexOf(" CAL_USED=");
+                if (used >= 0) CalUsedMs = Mathf.Max(0, ParseInt(line, used + 10));
+                // Arduino 重開機或換了板子，K 回到 0：把存著的充氣時間再送一次（送 K 後它會再回一行 SET:，一樣就不再送；最多 3 秒送一次）
+                if (ParseInt(line, cal + 9) != AirCalMs && Time.unscaledTime >= nextCalSync)
+                {
+                    nextCalSync = Time.unscaledTime + 3f;
+                    SendText("K" + AirCalMs);
+                }
+            }
             int at = line.IndexOf("WIND_MS=");
             if (at >= 0 && Time.unscaledTime >= ignoreSettingsUntil)
             {
@@ -348,6 +394,7 @@ public class ArduinoLink : MonoBehaviour
                     case "SR": ShakeRight = ParseFloat(value); break;
                     case "BIND": Binding = value == "1"; break;
                     case "STRUGGLE": Struggle = (int)ParseFloat(value); break;
+                    case "PUMP": Pumping = value == "1"; break;
                 }
             }
             return;
@@ -355,6 +402,14 @@ public class ArduinoLink : MonoBehaviour
 
         lastArduinoLine = Time.unscaledTime;
         Debug.Log("[ArduinoLink] Arduino：" + line); // DEMO:、SET: 等其他訊息
+    }
+
+    /// <summary>從 start 開始讀連續的數字；沒有數字時是 -1。</summary>
+    static int ParseInt(string s, int start)
+    {
+        int end = start;
+        while (end < s.Length && char.IsDigit(s[end])) end++;
+        return end > start && int.TryParse(s.Substring(start, end - start), out int v) ? v : -1;
     }
 
     static float ParseFloat(string s) =>

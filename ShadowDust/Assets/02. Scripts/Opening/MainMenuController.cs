@@ -49,6 +49,9 @@ public class MainMenuController : MonoBehaviour
     private bool isSkipping;
     private bool isLoading;
 
+    /// <summary>已經按了開始（選單淡出、開場播放中或正在進第一關）。</summary>
+    public bool IsStarting => isStarting;
+
     private void Start()
     {
         Cursor.visible = true;
