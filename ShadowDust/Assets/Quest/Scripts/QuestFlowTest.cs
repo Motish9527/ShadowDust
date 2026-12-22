@@ -18,6 +18,7 @@ public class QuestFlowTest : MonoBehaviour
     private readonly StringBuilder json = new StringBuilder();
     private readonly List<string> logs = new List<string>();
     private int pass, total;
+    private bool air; // -questair：跟 -questarduino 一起用，照預設「會充氣」跑。接真板子會真的打氣，只給假板子用
     private bool arduino; // -questarduino：有接 Arduino（拉繩），一起檢查指令和回報。會真的拉繩，不充氣
 
     private void Awake()
@@ -27,6 +28,7 @@ public class QuestFlowTest : MonoBehaviour
             if (args[i] == "-questflowtest") dir = args[i + 1];
         foreach (var a in args)
             if (a == "-questarduino") arduino = true;
+            else if (a == "-questair") air = true;
         if (dir == null || instance != null)
         {
             Destroy(gameObject);
@@ -49,7 +51,9 @@ public class QuestFlowTest : MonoBehaviour
         var fake = One<QuestFakeHands>();
         Check("主選單：假的手部追蹤有啟動", fake != null && fake.Running, fake == null ? "沒有 QuestFakeHands" : "Running " + fake.Running);
         yield return Shot("00_menu");
-        ArduinoLink.NoAir = true; // 測試一律不充氣
+        PlayerPrefs.DeleteKey("ArduinoNoAir2");
+        Check("Arduino：沒設定過時預設會充氣", !ArduinoLink.NoAir && ArduinoLink.CanBind, $"不充氣 {ArduinoLink.NoAir}");
+        ArduinoLink.NoAir = !air; // 除了 -questair，測試不充氣
         if (arduino) yield return ArduinoMenu();
         // 兩隻手看得到但放低（眼睛下方 50 公分以上），不能開始遊戲
         fake.FreezeBothHands = true;
@@ -579,14 +583,16 @@ public class QuestFlowTest : MonoBehaviour
         QuestMicSensitivity.Value = QuestMicSensitivity.Default;
         Check("右下角設定：靈敏度越高吹氣越容易推動霧", g8 > 1.8f && o8 < 0f && g2 < 0.6f, $"8 格強度 x{g8:0.00}、門檻 {o8:0.0} dB；2 格強度 x{g2:0.00}");
 
-        // 充氣開關：預設不充氣，戳一下變會充氣，再戳回來
+        // 充氣開關：從不充氣開始，戳一下變會充氣，再戳回來
+        ArduinoLink.NoAir = true;
+        menu.SendMessage("ShowAir");
         Check("右下角設定：看得到 Arduino 連線狀態，按了沒反應", menu.Label(QuestSceneMenu.StatusIndex).text == ArduinoLink.StatusText
             && Tap(QuestSceneMenu.StatusIndex) != QuestSceneMenu.StatusIndex && menu.Open, $"「{menu.Label(QuestSceneMenu.StatusIndex).text}」，連上 {ArduinoLink.Connected}");
         string air0 = menu.Label(QuestSceneMenu.AirIndex).text;
         Tap(QuestSceneMenu.AirIndex);
         bool airOn = !ArduinoLink.NoAir && menu.Label(QuestSceneMenu.AirIndex).text == "會充氣";
         Tap(QuestSceneMenu.AirIndex);
-        Check("右下角設定：充氣開關預設「不充氣」，可以切換", air0 == "不充氣" && airOn && ArduinoLink.NoAir, $"{air0} → 會充氣 {airOn} → 不充氣 {ArduinoLink.NoAir}");
+        Check("右下角設定：充氣開關可以切換", air0 == "不充氣" && airOn && ArduinoLink.NoAir, $"{air0} → 會充氣 {airOn} → 不充氣 {ArduinoLink.NoAir}");
         ArduinoLink.NoAir = true;
 
         // 從旁邊滑過去不算按

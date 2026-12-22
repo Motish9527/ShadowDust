@@ -57,16 +57,16 @@ public class ArduinoLink : MonoBehaviour
     /// <summary>Arduino 目前的 WIND_MS（從全鬆到全緊轉幾毫秒），從 "SET:" 那行讀到；還沒讀到時是程式預設的 600。</summary>
     public static int WindMs { get; private set; } = 600;
 
-    const string NoAirKey = "ArduinoNoAir";
+    const string NoAirKey = "ArduinoNoAir2"; // 預設改成會充氣時換了名字，頭盔裡以前存的「不充氣」不會留下來
 
     /// <summary>
-    /// 不充氣（預設打開）：b 同時管充氣和束縛拉繩，只有 Arduino 回報氣泵鎖住（PumpLocked）時才送，這時只會拉繩。
+    /// 不充氣（預設關，也就是會充氣）：b 同時管充氣和束縛拉繩，打開後只有 Arduino 回報氣泵鎖住（PumpLocked）時才送，這時只會拉繩。
     /// 氣泵沒鎖、或還不知道有沒有鎖時，任何地方送的 b 都擋下。
     /// 右下角設定可以切換，會存起來。打開時如果正在束縛，馬上送 e 解除。
     /// </summary>
     public static bool NoAir
     {
-        get => PlayerPrefs.GetInt(NoAirKey, 1) != 0;
+        get => PlayerPrefs.GetInt(NoAirKey, 0) != 0;
         set
         {
             PlayerPrefs.SetInt(NoAirKey, value ? 1 : 0);

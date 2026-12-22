@@ -49,10 +49,14 @@ public class QuestSceneMenu : QuestPokePanel
         Make(StatusIndex, "", new Vector2(0f, 4 * Row), buttonSize, "Arduino 狀態");
         labels[StatusIndex].characterSize *= 0.65f; // 「Arduino 未連線」比其他字長，縮小才放得進按鈕
         string current = SceneManager.GetActiveScene().name;
+        // 示範排在對應關卡的右邊（往外側），不然 8 個場景直直疊上去，最上面的手搆不到
+        int row = 5;
         for (int k = 0; k < entries.Length; k++)
         {
+            bool demo = entries[k].scene.StartsWith("Tutorial");
             string label = entries[k].scene == current ? "● " + entries[k].label : entries[k].label;
-            Make(FirstScene + k, label, new Vector2(0f, (5 + k) * Row), buttonSize);
+            Make(FirstScene + k, label, new Vector2(demo ? buttonSize.x + 0.006f : 0f, row * Row), buttonSize);
+            if (!demo) row++; // 示範後面接的就是它的關卡，同一排
         }
 
         // 靈敏度數字下面的音量條：吹氣時看得到現在吹多大
