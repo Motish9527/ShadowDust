@@ -10,8 +10,11 @@ public class LevelManager : MonoBehaviour
     [SerializeField]
     private List<string> levelScenes = new List<string>
     {
+        "Tutorial001",
         "Level001",
+        "Tutorial002",
         "Level002",
+        "Tutorial003",
         "Level003"
     };
 
