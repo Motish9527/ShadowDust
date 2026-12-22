@@ -100,11 +100,15 @@ namespace ShadowDust.DustBox
 
         /// <summary>
         /// auto → Mac 找名稱有 MacBook／Built-in／內建 的裝置（系統預設常是藍牙耳機，一開麥克風耳機就變通話音質），其他平台用系統預設；
+        /// 用 Quest Link 玩時（電腦上有 VR 頭盔在跑），auto 改用頭盔的麥克風（Headset Microphone (Oculus Virtual Audio Device)）。
         /// default 或空字串 → 系統預設；其他照名稱找（包含就算）。
         /// </summary>
         static string ResolveDevice(string want)
         {
             if (string.IsNullOrEmpty(want) || want == "default") return null;
+            if (want == "auto" && UnityEngine.XR.XRSettings.isDeviceActive)
+                foreach (var d in Microphone.devices)
+                    if (d.Contains("Oculus") || d.Contains("Headset Microphone")) return d;
             bool mac = Application.platform == RuntimePlatform.OSXEditor || Application.platform == RuntimePlatform.OSXPlayer;
             if (want == "auto" && !mac) return null;
             foreach (var d in Microphone.devices)

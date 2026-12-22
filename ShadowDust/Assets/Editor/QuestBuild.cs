@@ -46,6 +46,7 @@ namespace ShadowDust.EditorTools
             if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android, BuildTarget.Android))
                 throw new BuildFailedException("還沒裝 Android Build Support：Unity Hub → Installs → 6000.6.0f1 → Add modules → Android（SDK、NDK、OpenJDK 都要勾）");
             PlayerSettings.colorSpace = ColorSpace.Linear;
+            UseNetFramework();
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, appId);
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
@@ -86,6 +87,63 @@ namespace ShadowDust.EditorTools
             EditorUtility.SetDirty(manager);
             EditorUtility.SetDirty(all);
             AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>
+        /// ArduinoSerial 用 System.IO.Ports 直接開 Arduino 的序列埠，只有 .NET Framework 才有。
+        /// 編輯器是照目前平台（Android）的設定編譯，所以 Android 和 Windows 都要改。
+        /// </summary>
+        static void UseNetFramework()
+        {
+            PlayerSettings.SetApiCompatibilityLevel(NamedBuildTarget.Android, ApiCompatibilityLevel.NET_Unity_4_8);
+            PlayerSettings.SetApiCompatibilityLevel(NamedBuildTarget.Standalone, ApiCompatibilityLevel.NET_Unity_4_8);
+        }
+
+        /// <summary>
+        /// 用 Quest Link 玩：Unity 在電腦上跑，畫面送到頭盔，Arduino 直接接電腦的序列埠（不用中繼）。
+        /// 開 Windows 的 OpenXR 和手部追蹤；之後在編輯器按 Play，或輸出 Windows 執行檔，戴著接上 Link 的頭盔就能玩。
+        /// 電腦上的 Meta Horizon Link 要設成 OpenXR runtime，並在設定 → Beta 打開「開發人員執行階段功能」，手部追蹤才會傳到電腦。
+        /// </summary>
+        [MenuItem("ShadowDust/Quest：套用 Link 設定（電腦跑、頭盔顯示）")]
+        public static void ConfigureLink()
+        {
+            PlayerSettings.colorSpace = ColorSpace.Linear;
+            UseNetFramework();
+
+            if (!EditorBuildSettings.TryGetConfigObject(XRGeneralSettings.k_SettingsKey, out XRGeneralSettingsPerBuildTarget all) || all == null)
+                throw new BuildFailedException("找不到 XR 設定，先執行一次「Quest：套用設定」");
+            if (!all.HasManagerSettingsForBuildTarget(BuildTargetGroup.Standalone))
+                all.CreateDefaultManagerSettingsForBuildTarget(BuildTargetGroup.Standalone);
+            var general = all.SettingsForBuildTarget(BuildTargetGroup.Standalone);
+            general.InitManagerOnStart = true;
+            var manager = all.ManagerSettingsForBuildTarget(BuildTargetGroup.Standalone);
+            if (!XRPackageMetadataStore.AssignLoader(manager, "UnityEngine.XR.OpenXR.OpenXRLoader", BuildTargetGroup.Standalone))
+                throw new BuildFailedException("Windows 加不上 OpenXR loader");
+
+            FeatureHelpers.RefreshFeatures(BuildTargetGroup.Standalone);
+            var microsoft = FeatureHelpers.GetFeatureWithIdForBuildTarget(BuildTargetGroup.Standalone, MicrosoftHandInteraction.featureId);
+            if (microsoft != null)
+            {
+                microsoft.enabled = false;
+                EditorUtility.SetDirty(microsoft);
+            }
+            foreach (var id in new[] { HandTracking.featureId2, MetaOpenXRHandMeshData.featureId })
+            {
+                var feature = FeatureHelpers.GetFeatureWithIdForBuildTarget(BuildTargetGroup.Standalone, id);
+                if (feature == null)
+                {
+                    Debug.LogWarning($"[QuestBuild] Windows 沒有 OpenXR 功能 {id}");
+                    continue;
+                }
+                feature.enabled = true;
+                EditorUtility.SetDirty(feature);
+                Debug.Log($"[QuestBuild] Windows 開啟 OpenXR 功能：{feature.name}");
+            }
+            EditorUtility.SetDirty(general);
+            EditorUtility.SetDirty(manager);
+            EditorUtility.SetDirty(all);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[QuestBuild] Link 設定好了：戴上接著 Link 的頭盔，開 Assets/Quest/Scenes/00. MainMenu 按 Play");
         }
 
         [MenuItem("ShadowDust/Quest：輸出手影原型 APK")]

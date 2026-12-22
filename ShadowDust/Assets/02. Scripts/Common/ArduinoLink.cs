@@ -8,13 +8,17 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// 跟 Arduino（影子之名：伺服拉繩、氣囊、陀螺儀）溝通。Arduino 用 USB 接在電腦上，
-/// 電腦跑 tools/arduino_relay.bat 把序列埠轉成 UDP，所以頭盔和編輯器都用同一套。
+/// 跟 Arduino（影子之名：伺服拉繩、氣囊、陀螺儀）溝通。Arduino 用 USB 接在電腦上，有兩種接法：
 ///
-///   遊戲 → 電腦：UDP 5072，"HELLO"（每秒一次，讓電腦知道頭盔在哪）、"CMD:b"（送給 Arduino 的字母）
-///   電腦 → 遊戲：UDP 5071，"RELAY:..."（電腦的狀態）、Arduino 的每一行原文
+/// 1. 用 Quest Link 玩（Unity 在電腦上跑：編輯器按 Play 或 Windows 執行檔）：
+///    直接開 Arduino 的序列埠（115200），跟 Unity_Arduino_Communication_Example 一樣，不用開中繼。
+///    預設自動找 USB 序列埠（跳過藍牙），要指定就在執行檔加 -arduinoport COM5，或改 PreferredPort。
+/// 2. 頭盔單機玩（APK）：頭盔碰不到電腦的序列埠，改由電腦跑 tools/arduino_relay.bat 轉成 UDP：
+///      遊戲 → 電腦：UDP 5072，"HELLO"（每秒一次，讓電腦知道頭盔在哪）、"CMD:b"（送給 Arduino 的字母）
+///      電腦 → 遊戲：UDP 5071，"RELAY:..."（電腦的狀態）、Arduino 的每一行原文
+///    在電腦上跑時如果中繼已經佔住序列埠，也會自動改走中繼。
 ///
-/// 不需要放進場景：遊戲一開始就自動建立，換場景也不會消失。沒有開中繼或沒接 Arduino 時，送出的指令直接丟掉，遊戲照常進行。
+/// 不需要放進場景：遊戲一開始就自動建立，換場景也不會消失。沒接 Arduino 時，送出的指令直接丟掉，遊戲照常進行。
 /// 回到主選單時自動送 e（全部解除）和 z（換下一位玩家，充氣總量歸零）。
 /// </summary>
 public class ArduinoLink : MonoBehaviour
@@ -34,6 +38,13 @@ public class ArduinoLink : MonoBehaviour
     /// <summary>電腦上的中繼有回應（Arduino 不一定有接）。</summary>
     public static bool RelayFound => instance != null && instance.relay != null;
 
+    /// <summary>Unity 自己開著 Arduino 的序列埠（用 Link 在電腦上玩時）。</summary>
+    public static bool SerialOpen => instance != null && instance.serial.IsOpen;
+
+    /// <summary>直接接序列埠時優先用哪個埠；"auto" 是自動找 USB 序列埠。執行檔可用 -arduinoport COM5 覆寫。</summary>
+    public static string PreferredPort = "auto";
+    public const int Baud = 115200;
+
     public static float ShakeLeft { get; private set; }
     public static float ShakeRight { get; private set; }
     public static bool Binding { get; private set; }
@@ -50,13 +61,21 @@ public class ArduinoLink : MonoBehaviour
     public static void SendText(string commands)
     {
         if (instance == null || string.IsNullOrEmpty(commands)) return;
-        if (instance.relay == null)
+        if (instance.serial.IsOpen)
         {
-            Debug.Log($"[ArduinoLink] 還沒找到電腦中繼，指令 {commands} 沒送出");
+            Debug.Log($"[ArduinoLink] 送出 {commands}（{instance.serial.PortName}）");
+            instance.serial.Write(commands);
+        }
+        else if (instance.relay != null)
+        {
+            Debug.Log($"[ArduinoLink] 送出 {commands}（中繼）");
+            instance.SendRaw("CMD:" + commands, instance.relay);
+        }
+        else
+        {
+            Debug.Log($"[ArduinoLink] 沒接上 Arduino（序列埠和中繼都沒有），指令 {commands} 沒送出");
             return;
         }
-        Debug.Log($"[ArduinoLink] 送出 {commands}");
-        instance.SendRaw("CMD:" + commands, instance.relay);
         // 照送出的指令推算拉繩現在是不是在「全鬆」位置（Arduino 不會回報 level）
         for (int i = 0; i < commands.Length; i++)
         {
@@ -97,9 +116,16 @@ public class ArduinoLink : MonoBehaviour
     float nextHello;
     float ignoreSettingsUntil;
     bool askedSettings;
+    readonly ArduinoSerial serial = new ArduinoSerial();
+    bool greetSerial;
 
     void Awake()
     {
+        var args = Environment.GetCommandLineArgs();
+        for (int i = 0; i < args.Length - 1; i++)
+            if (args[i] == "-arduinoport") PreferredPort = args[i + 1];
+        serial.Start(PreferredPort, Baud);
+
         try
         {
             udp = new UdpClient();
@@ -123,6 +149,7 @@ public class ArduinoLink : MonoBehaviour
     void OnDestroy()
     {
         SceneManager.sceneLoaded -= OnSceneLoaded;
+        serial.Stop(); // 關掉前送 e 放鬆
         running = false;
         udp?.Close();
         udp = null;
@@ -163,6 +190,26 @@ public class ArduinoLink : MonoBehaviour
 
     void Update()
     {
+        while (serial.TryReadEvent(out var note))
+        {
+            Debug.Log("[ArduinoLink] " + note);
+            if (note.StartsWith("已接上")) greetSerial = true;
+        }
+        while (serial.TryReadLine(out var line))
+        {
+            Handle(line);
+            // 開序列埠會讓 Arduino 重開機，開機期間送的字會掉：等它開始回報再補送主選單的 e、z
+            if (greetSerial)
+            {
+                greetSerial = false;
+                if (SceneManager.GetActiveScene().name == MainMenuScene)
+                {
+                    Send('e');
+                    Send('z');
+                }
+            }
+        }
+
         if (udp == null) return;
 
         while (inbox.TryDequeue(out var packet))

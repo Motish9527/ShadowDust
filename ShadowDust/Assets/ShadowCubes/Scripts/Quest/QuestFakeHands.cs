@@ -52,6 +52,13 @@ namespace ShadowDust.ShadowCubes
                 enabled = false;
                 return;
             }
+            if (UnityEngine.XR.XRSettings.isDeviceActive)
+            {
+                // 用 Quest Link 接著頭盔：手部追蹤是真的，不放錄好的手，免得兩組手搶
+                Debug.Log($"[QuestFakeHands] 接著 {UnityEngine.XR.XRSettings.loadedDeviceName}，用頭盔真的手，不重播");
+                enabled = false;
+                return;
+            }
             foreach (var line in File.ReadAllLines(path))
             {
                 if (!line.Contains("\"world\"")) continue;
