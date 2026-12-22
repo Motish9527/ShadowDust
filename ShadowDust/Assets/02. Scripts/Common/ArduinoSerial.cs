@@ -98,11 +98,12 @@ public class ArduinoSerial
                 lastProblem = null;
             }
         }
+        Close(); // Stop() 剛好碰上正在開埠時，開好的埠也要關掉，不然會一直佔住
     }
 
     bool TryOpen()
     {
-        var candidates = Candidates();
+        var candidates = FindPorts(preferred);
         if (candidates.Count == 0)
         {
             Report("找不到 Arduino 的 USB 序列埠（有插 USB 線嗎？），改等電腦中繼");
@@ -164,7 +165,7 @@ public class ArduinoSerial
     /// 要試的序列埠。指定了就只試那個；auto 時從登錄檔 HARDWARE\DEVICEMAP\SERIALCOMM 找，
     /// 那裡記著每個 COM 埠背後的裝置：\Device\USBSER000 是 Arduino Mega 這類 USB 序列埠，\Device\BthModem0 是藍牙，跳過。
     /// </summary>
-    List<string> Candidates()
+    public static List<string> FindPorts(string preferred)
     {
         var result = new List<string>();
         if (!string.IsNullOrEmpty(preferred) && preferred != "auto")
@@ -221,5 +222,6 @@ public class ArduinoSerial
     public void Start(string preferredPort, int baudRate) { }
     public void Stop() { }
     public void Write(string text) { }
+    public static System.Collections.Generic.List<string> FindPorts(string preferred) => new System.Collections.Generic.List<string>();
 #endif
 }

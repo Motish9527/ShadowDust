@@ -21,3 +21,6 @@ out/
 dist/
 .DS_Store
 *.log
+
+# 本機備份
+_backup/

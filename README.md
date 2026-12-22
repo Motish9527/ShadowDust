@@ -38,3 +38,5 @@
 - **其他錯誤**：截 Unity 下方 Console 的紅字給負責的人。
 
 要改程式、看完整按鍵和資料夾說明，看 `開發說明.md`。
+
+Quest 3 版的玩法和輸出看 [README_Quest.md](README_Quest.md)，Arduino 拉繩與氣泵的接線和操作看 [arduino/README.md](arduino/README.md)。

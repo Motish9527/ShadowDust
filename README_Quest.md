@@ -30,6 +30,8 @@ Windows 上專案放淺一點的資料夾，例如 `C:\ShadowDust`，避免路�
 各關：
 
 - **主選單**：牆上寫 SHADOW DUST，雙手舉到眼前開始，接著播開場。運鏡時整個視角跟著鏡頭走，低頭抬頭由自己控制。
+三個關卡開始前各有一段示範，教這一關的手勢。雙手舉到眼前可以跳過，右下角設定的「示範」按鈕可以重看。
+
 - **Level001 壁畫拼圖**：從棺木醒來後，拇指和食指捏住碎片的影子拖到壁畫缺口，兩隻手可以各抓一塊。全部拼上就過關。
 - **Level002 小鳥迷宮**：兩隻手並攏靠近小鳥把它捧起來，雙手一起移動帶牠走。照順序碰印記打開石門，帶到終點就過關。兩手分開、高低差太大或碰到牆，小鳥會飛回上一個印記。
 - **Level003 霧牆**：
@@ -42,16 +44,16 @@ Windows 上專案放淺一點的資料夾，例如 `C:\ShadowDust`，避免路�
 
 ## 接 Arduino 拉繩
 
-Arduino Mega 用 USB 接在電腦上（燒 Motish 的拉繩程式，115200）。遊戲在這些時候送指令：主選單 e（全部解除）、z（換下一位）；開場跌倒 j；Level001 醒來 t，結束 r；Level003 觸手抓住 b，放開 x。
+Arduino Mega 用 USB 接在電腦上（程式是 `arduino/shadow_rope`，115200）。遊戲在這些時候送指令：主選單 e（全部解除）、z（換下一位）；開場跌倒 j；Level001 醒來 t，結束 r；Level003 觸手抓住 b，放開 x。
 
-- **頭盔單機玩（APK）**：頭盔碰不到電腦的序列埠，電腦要開中繼，頭盔和電腦連同一個 Wi-Fi。
-  - Mac：雙擊 `tools/arduino_relay.command`（要 pyserial：`python3 -m pip install pyserial`）。第一次會問要不要允許連入網路，按允許。
-  - Windows：雙擊 `tools/arduino_relay.bat`。
-  - 中繼視窗可以直接打指令按 Enter 送給 Arduino（例如 `?` 看設定、`e` 全部放鬆）。
-- **用 Quest Link 在 Windows 玩、或在 Mac／Windows 跑測試版**：Unity 直接開 Arduino 的序列埠，不用開中繼。中繼開著時 Unity 會改走中繼。
+接線、燒錄、測試和排除問題，看 [arduino/README.md](arduino/README.md)。全部在 Unity 選單 **ShadowDust → Arduino：接線與測試** 操作。
+
+- **頭盔單機玩（APK）**：頭盔和電腦連同一個 Wi-Fi，在 Arduino 視窗勾「讓頭盔也能連」後按「連線」，再開遊戲。Unity 要開著，不要按 Play。
+- **用 Quest Link 在 Windows 玩**：直接按 Play，遊戲會自己連 Arduino。視窗會先讓出序列埠，停止後再接回來。
+- **沒有開 Unity 的電腦**：改開 `tools/arduino_relay.command`（Mac，要先 `python3 -m pip install pyserial`）或 `tools/arduino_relay.bat`（Windows）。和 Arduino 視窗二選一。
 - **預設會充氣**：Level003 被抓住時送 `b`，繩子拉緊、氣囊打氣（板子限制每次 3 秒、每輪共 10 秒，氣不會自己放掉，換下一位玩家前要拔管放氣）。右下角設定的「會充氣／不充氣」開關可以關掉。不充氣時遊戲不送 `b`，Level003 被抓住時氣囊不充、繩子也不拉（`b` 同時管這兩個），3 秒後自動放開。其他拉繩照常。
 - Arduino IDE 的序列埠監控視窗要關掉，不然序列埠被佔住。
-- 右下角設定會顯示 Arduino 狀態：「已連上」、「沒訊號」（電腦有回應，Arduino 沒接好）、「未連線」（找不到電腦）。Mac 顯示未連線時，先到 系統設定 → 隱私權與安全性 → 區域網路，打開執行中繼的 App。
+- 右下角設定會顯示 Arduino 狀態：「已連上」、「沒訊號」（電腦有回應，Arduino 沒接好）、「未連線」（找不到電腦）。Mac 顯示未連線時，先到 系統設定 → 隱私權與安全性 → 區域網路，打開 Unity（用中繼程式時是「終端機」）。
 - 右下角設定的「拉力 －／＋」調繩子的初始鬆緊，只有接上 Arduino、繩子是鬆的時候能調。
 
 ## 想調整
