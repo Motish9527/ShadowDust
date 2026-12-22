@@ -7,6 +7,7 @@ namespace ShadowDust.ShadowCubes
     /// <summary>
     /// 頭盔裡的一排小按鈕：用食指尖往前戳。最下面一顆是「設定」開關，戳了往上展開其他按鈕，幾秒沒動自己收起來。
     /// 進場景時（和頭盔重新對位、重設視角時）放在當下視野的右下角，之後固定在房間裡，不跟著頭轉。
+    /// 面板掛在頭盔架底下：主選單的運鏡每一格都在搬動頭盔架，面板跟著一起動，對玩家來說就是不動，才戳得到。
     /// 子類別決定有哪些按鈕、按了做什麼。
     /// </summary>
     public abstract class QuestPokePanel : MonoBehaviour
@@ -40,8 +41,8 @@ namespace ShadowDust.ShadowCubes
         private float flash = -1f;
         private int flashIndex = -1;
         private bool placed;
-        private Vector3 rigPos;
-        private Quaternion rigRot;
+        private QuestRig rig;
+        private int alignments;
 
         public bool Open => open;
         public int Count => buttons == null ? 0 : buttons.Length;
@@ -112,9 +113,8 @@ namespace ShadowDust.ShadowCubes
         {
             if (head == null || buttons == null)
                 return;
-            // 頭盔對位（進場景 0.5 秒後、重設視角時）會移動整個頭盔架，這時重新放到視野右下角；其他時候固定不動
-            var rig = head.parent;
-            if (!placed || (rig != null && (rig.position != rigPos || rig.rotation != rigRot)))
+            // 頭盔重新對位（進場景 0.5 秒後、重設視角、運鏡結束）才重新放到視野右下角；運鏡中頭盔架一直在動，不能算
+            if (!placed || (rig != null && rig.Alignments != alignments))
                 Place();
 
             for (int h = 0; h < 2; h++)
@@ -140,8 +140,10 @@ namespace ShadowDust.ShadowCubes
         /// <summary>放在現在視野的右下角（只看頭的水平方向，低頭也不會歪掉），面向眼睛，之後固定在房間裡。</summary>
         public void Place()
         {
+            if (rig == null) rig = head.GetComponentInParent<QuestRig>();
+            if (transform.parent != head.parent) transform.SetParent(head.parent, false);
             float s = head.lossyScale.x;
-            transform.localScale = Vector3.one * s;
+            transform.localScale = head.localScale; // 和頭同一層，大小跟頭一樣就是真實公尺
             Vector3 flat = Vector3.ProjectOnPlane(head.forward, Vector3.up);
             if (flat.sqrMagnitude < 1e-4f) flat = Vector3.ProjectOnPlane(-head.up, Vector3.up);
             if (flat.sqrMagnitude < 1e-4f) flat = Vector3.forward;
@@ -150,8 +152,7 @@ namespace ShadowDust.ShadowCubes
             transform.SetPositionAndRotation(target, Quaternion.LookRotation(target - head.position, Vector3.up));
             placed = true;
             Placements++;
-            var rig = head.parent;
-            if (rig != null) { rigPos = rig.position; rigRot = rig.rotation; }
+            if (rig != null) alignments = rig.Alignments;
             for (int i = 0; i < hadTip.Length; i++) hadTip[i] = false; // 換位置後上一格的指尖位置不算數
         }
 

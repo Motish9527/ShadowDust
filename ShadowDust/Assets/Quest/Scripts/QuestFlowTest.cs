@@ -353,6 +353,32 @@ public class QuestFlowTest : MonoBehaviour
         cam.localRotation = keep;
         yield return null;
 
+        // 真人戴著時頭一直有小晃動，主選單的運鏡會讓頭盔架每一格跟著補償；指尖分好幾格慢慢戳，也要按得到
+        {
+            var cut = One<QuestCutscene>();
+            var space = cam.parent;
+            Vector3 headKeep = cam.localPosition;
+            Vector3 rigStart = space.position;
+            int steady = menu.Placements, pressed = -1;
+            float rigMoved = 0f;
+            Vector3 from = space.InverseTransformPoint(menu.Button(0).TransformPoint(new Vector3(0f, 0f, -0.03f)));
+            Vector3 to = space.InverseTransformPoint(menu.Button(0).TransformPoint(new Vector3(0f, 0f, 0.01f)));
+            for (int f = 0; f <= 12; f++)
+            {
+                cam.localPosition = headKeep + new Vector3(0.002f * Mathf.Sin(f * 1.3f), 0.002f * Mathf.Cos(f * 0.9f), 0f);
+                yield return new WaitForEndOfFrame();
+                rigMoved = Mathf.Max(rigMoved, Vector3.Distance(rigStart, space.position));
+                int got = menu.Poke(2, space.TransformPoint(Vector3.Lerp(from, to, f / 12f)));
+                if (got >= 0) pressed = got;
+            }
+            cam.localPosition = headKeep;
+            yield return null;
+            Check("右下角設定：主選單運鏡中、頭有小晃動，慢慢戳也按得到", cut != null && cut.Following && rigMoved > 1e-4f && pressed == QuestSceneMenu.ToggleIndex && menu.Open && menu.Placements == steady,
+                $"運鏡中 {(cut != null && cut.Following)}，頭盔架移動 {rigMoved * 1000f:0.0} mm，按到 {pressed}，重新擺放 {menu.Placements - steady} 次");
+            if (menu.Open) menu.Press(QuestSceneMenu.ToggleIndex); // 收回去，後面從收起的狀態測
+            yield return null;
+        }
+
         // 指尖從按鈕前面 2 公分戳到後面 0.5 公分
         Vector3 Front(int i, float z) => menu.Button(i).TransformPoint(new Vector3(0f, 0f, z));
         int Tap(int i) { menu.Poke(2, Front(i, -0.02f)); return menu.Poke(2, Front(i, 0.005f)); }

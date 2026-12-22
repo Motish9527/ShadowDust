@@ -39,6 +39,9 @@ namespace ShadowDust.ShadowCubes
         /// <summary>運鏡中：位置和大小由 QuestCutscene 管，這裡先不對位。</summary>
         public bool Suspended { get; set; }
 
+        /// <summary>重新對位過幾次（進場景、戴上、重設視角、運鏡結束）。設定面板用它決定何時重新擺放；運鏡搬動頭盔架不算。</summary>
+        public int Alignments { get; private set; }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
@@ -99,6 +102,7 @@ namespace ShadowDust.ShadowCubes
             {
                 _recenterAt = -1f;
                 if (!Suspended) AlignToRoom(p, r); // 運鏡中不動，運鏡結束時會對位
+                else Alignments++;                 // 但剛戴上時面板要重新擺到眼前
             }
         }
 
@@ -150,6 +154,7 @@ namespace ShadowDust.ShadowCubes
             var rotation = Quaternion.Euler(0f, (customSpot ? headYaw : 0f) - Yaw(headRotation), 0f);
             transform.localScale = Vector3.one * size;
             transform.SetPositionAndRotation(spot - rotation * (headPosition * size), rotation);
+            Alignments++;
         }
     }
 }
