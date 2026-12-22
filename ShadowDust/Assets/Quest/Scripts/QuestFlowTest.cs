@@ -253,7 +253,7 @@ public class QuestFlowTest : MonoBehaviour
         Check("Level003：觸手抓住一隻手", attack.State == AttackState.Holding, $"{t:0.0} 秒後 {attack.State}");
         if (attack.State != AttackState.Holding) yield break;
         float w = 0f;
-        if (ArduinoLink.NoAir)
+        if (!ArduinoLink.CanBind)
         {
             yield return Shot("03_level003_grab");
             while (attack.State == AttackState.Holding && w < 8f) { w += Time.deltaTime; yield return null; }
@@ -262,7 +262,7 @@ public class QuestFlowTest : MonoBehaviour
             yield break;
         }
         while (!ArduinoLink.Binding && w < 2f) { w += Time.deltaTime; yield return null; }
-        Check("Arduino：抓住時送 b，Arduino 回報拉繩中（BIND:1）", Sent("b") && ArduinoLink.Binding, $"{SentList()}，BIND {ArduinoLink.Binding}，{w:0.0} 秒");
+        Check("Arduino：抓住時送 b，Arduino 回報拉繩中（BIND:1）；氣泵鎖住才送", Sent("b") && ArduinoLink.Binding && (ArduinoLink.PumpLocked || !ArduinoLink.NoAir), $"氣泵鎖住 {ArduinoLink.PumpLocked}，{SentList()}，BIND {ArduinoLink.Binding}，{w:0.0} 秒");
         yield return Shot("03_level003_grab");
         w = 0f;
         while (attack.State == AttackState.Holding && w < 16f) { w += Time.deltaTime; yield return null; }

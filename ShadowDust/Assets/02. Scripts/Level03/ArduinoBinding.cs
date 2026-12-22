@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// 把觸手攻擊接到 Arduino：觸手抓住手時送 b（氣囊充氣＋伺服拉繩），放開時送 x（伺服放鬆）。
+/// 把觸手攻擊接到 Arduino：觸手抓住手時送 b（伺服拉繩；氣泵沒鎖時也充氣），放開時送 x（伺服放鬆）。
 /// Arduino 偵測到玩家甩手掙脫（EVENT:ESCAPE）或拉住時間到（EVENT:TIMEOUT）時，讓觸手放開。
 /// 跟 HardwareBridge 放在同一個物件上。
 /// </summary>
@@ -38,7 +38,7 @@ public class ArduinoBinding : MonoBehaviour
 
     private void OnGrabbed(HandSide side)
     {
-        if (bound || ArduinoLink.NoAir) return; // 不充氣時不束縛，由 QuestAutoEscape 幾秒後放開
+        if (bound || !ArduinoLink.CanBind) return; // 不充氣、又不確定氣泵有沒有鎖住時不束縛，由 QuestAutoEscape 幾秒後放開
         bound = true;
         ArduinoLink.Send('b');
     }

@@ -60,7 +60,8 @@ public class ArduinoLink : MonoBehaviour
     const string NoAirKey = "ArduinoNoAir";
 
     /// <summary>
-    /// 不充氣（預設打開）：任何地方送的 b 都不會送到 Arduino。b 同時管充氣和束縛拉繩，所以 Level003 被抓住時繩子也不拉。
+    /// 不充氣（預設打開）：b 同時管充氣和束縛拉繩，只有 Arduino 回報氣泵鎖住（PumpLocked）時才送，這時只會拉繩。
+    /// 氣泵沒鎖、或還不知道有沒有鎖時，任何地方送的 b 都擋下。
     /// 右下角設定可以切換，會存起來。打開時如果正在束縛，馬上送 e 解除。
     /// </summary>
     public static bool NoAir
@@ -70,10 +71,16 @@ public class ArduinoLink : MonoBehaviour
         {
             PlayerPrefs.SetInt(NoAirKey, value ? 1 : 0);
             PlayerPrefs.Save();
-            Debug.Log("[ArduinoLink] " + (value ? "不充氣（不送 b）" : "會充氣"));
-            if (value && Binding) Send('e');
+            Debug.Log("[ArduinoLink] " + (value ? "不充氣" : "會充氣"));
+            if (value && Binding && !PumpLocked) Send('e');
         }
     }
+
+    /// <summary>Arduino 在 "SET:" 裡回報 AIR_READY=0：板子上的程式鎖住氣泵，任何指令都不會打氣。重開機或斷線後要重新確認。</summary>
+    public static bool PumpLocked { get; private set; }
+
+    /// <summary>可以送 b（束縛拉繩）：允許充氣，或確定氣泵鎖住、只會拉繩。</summary>
+    public static bool CanBind => !NoAir || PumpLocked;
 
     /// <summary>送一個指令字母給 Arduino（例如 'b' 束縛開始）。中繼不在時直接丟掉。</summary>
     public static void Send(char command) => SendText(command.ToString());
@@ -82,7 +89,7 @@ public class ArduinoLink : MonoBehaviour
     public static void SendText(string commands)
     {
         if (instance == null || string.IsNullOrEmpty(commands)) return;
-        if (commands.IndexOf('b') >= 0 && NoAir)
+        if (commands.IndexOf('b') >= 0 && !CanBind)
         {
             Debug.Log($"[ArduinoLink] 不充氣：擋下 {commands} 裡的 b");
             commands = commands.Replace("b", "");
@@ -142,7 +149,8 @@ public class ArduinoLink : MonoBehaviour
     float lastRelayPacket = -999f;
     float nextHello;
     float ignoreSettingsUntil;
-    bool askedSettings;
+    bool gotSettings;
+    float nextAskSettings;
     readonly ArduinoSerial serial = new ArduinoSerial();
     bool greetSerial;
 
@@ -263,6 +271,7 @@ public class ArduinoLink : MonoBehaviour
             Debug.Log("[ArduinoLink] 電腦中繼沒有回應，重新尋找");
             relay = null;
         }
+        if (Time.unscaledTime - lastArduinoLine > 5f) ForgetSettings(); // 斷線後可能換了一塊板子
 
         if (Time.unscaledTime >= nextHello)
         {
@@ -275,6 +284,13 @@ public class ArduinoLink : MonoBehaviour
                 SendRaw("HELLO", new IPEndPoint(IPAddress.Loopback, RelayPort));
             }
         }
+    }
+
+    void ForgetSettings()
+    {
+        PumpLocked = false;
+        gotSettings = false;
+        nextAskSettings = 0f;
     }
 
     void Handle(string line)
@@ -290,7 +306,7 @@ public class ArduinoLink : MonoBehaviour
             var name = line.Substring(6);
             Debug.Log("[ArduinoLink] Arduino 事件 " + name);
             if (name == "READY" || name == "ESCAPE" || name == "TIMEOUT") Loose = true;
-            if (name == "READY") askedSettings = false; // 重開機後設定回到程式裡的數字，再問一次
+            if (name == "READY") ForgetSettings(); // 重開機後設定回到程式裡的數字，再問一次
             EventReceived?.Invoke(name);
             return;
         }
@@ -298,6 +314,8 @@ public class ArduinoLink : MonoBehaviour
         if (line.StartsWith("SET:"))
         {
             lastArduinoLine = Time.unscaledTime;
+            gotSettings = true;
+            PumpLocked = line.Contains(" AIR_READY=0");
             int at = line.IndexOf("WIND_MS=");
             if (at >= 0 && Time.unscaledTime >= ignoreSettingsUntil)
             {
@@ -313,10 +331,10 @@ public class ArduinoLink : MonoBehaviour
         if (line.StartsWith("SL:"))
         {
             lastArduinoLine = Time.unscaledTime;
-            if (!askedSettings)
+            if (!gotSettings && Time.unscaledTime >= nextAskSettings)
             {
-                askedSettings = true;
-                SendText("?"); // 一接上就問一次設定，知道 WIND_MS 是多少
+                nextAskSettings = Time.unscaledTime + 3f;
+                SendText("?"); // 一接上就問設定，知道 WIND_MS 是多少、氣泵有沒有鎖住；沒收到就 3 秒後再問
             }
             foreach (var part in line.Split(','))
             {
