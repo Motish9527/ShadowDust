@@ -47,6 +47,7 @@ public class QuestSceneMenu : QuestPokePanel
         Make(TensionPlusIndex, "＋", new Vector2(half, 2 * Row), new Vector2(side, buttonSize.y), "拉力＋");
         Make(AirIndex, "", new Vector2(0f, 3 * Row), buttonSize, "充氣開關");
         Make(StatusIndex, "", new Vector2(0f, 4 * Row), buttonSize, "Arduino 狀態");
+        labels[StatusIndex].characterSize *= 0.65f; // 「Arduino 未連線」比其他字長，縮小才放得進按鈕
         string current = SceneManager.GetActiveScene().name;
         for (int k = 0; k < entries.Length; k++)
         {
