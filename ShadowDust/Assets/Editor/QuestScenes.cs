@@ -289,7 +289,7 @@ namespace ShadowDust.EditorTools
         }
 
         /// <summary>
-        /// 有 Cinemachine 運鏡的場景（主選單開場、Level001 醒來）：運鏡改搬一個看不見的位置，頭盔架跟著它走；
+        /// 有 Cinemachine 運鏡的場景（主選單開場、Level001 醒來、Level002/003 的弧線轉場）：運鏡改搬一個看不見的位置，頭盔架跟著它走；
         /// 眼皮後製換成眼前的黑幕；雙手舉到眼前跳過。
         /// </summary>
         static void AddCutscene(string path, Camera cam, QuestRig rig, QuestHandSource source)
@@ -310,7 +310,8 @@ namespace ShadowDust.EditorTools
             cut.faint = cam.GetComponent<FaintEffect>();
             cut.overlayMaterial = MenuMaterial();
             cut.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            var intro = One<Level01Intro>();
+            // 關卡運鏡（Level001 醒來、Level002/003 的弧線轉場）都是 LevelCutscene
+            var intro = One<LevelCutscene>();
             var menu = One<MainMenuController>();
             if (intro != null)
             {
@@ -319,6 +320,15 @@ namespace ShadowDust.EditorTools
                 var so = new SerializedObject(intro);
                 cut.director = so.FindProperty("director").objectReferenceValue as PlayableDirector;
                 so.FindProperty("mainCamera").objectReferenceValue = shotCam;
+                // 運鏡結束會把暫停清單裡的元件全部打開；被拿掉的、頭盔版關掉的（只認 MediaPipe）不能放回去
+                var paused = so.FindProperty("pausedBehaviours");
+                for (int i = paused.arraySize - 1; i >= 0; i--)
+                {
+                    var b = paused.GetArrayElementAtIndex(i).objectReferenceValue as Behaviour;
+                    if (b != null && b.enabled) continue;
+                    paused.GetArrayElementAtIndex(i).objectReferenceValue = null;
+                    paused.DeleteArrayElementAtIndex(i);
+                }
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
             else if (menu != null)
