@@ -25,16 +25,16 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _Bump: 1
+    - _Bump: 0
     - _Gloss: 30
     - _Ripple: 0
     - _ShapeAmount: 0.55
     - _Speed: 0.35
     m_Colors:
-    - _BaseColor: {r: 0.015, g: 0.01, b: 0.02, a: 1}
-    - _HighlightColor: {r: 0.85, g: 0.85, b: 0.95, a: 1}
+    - _BaseColor: {r: 0, g: 0, b: 0, a: 1}
+    - _HighlightColor: {r: 0, g: 0, b: 0, a: 1}
     - _ShapeScale: {r: 13, g: 1.5, b: 0, a: 0}
-    - _SheenColor: {r: 0.1, g: 0.07, b: 0.16, a: 1}
+    - _SheenColor: {r: 0, g: 0, b: 0, a: 1}
     - _SurfaceScale: {r: 26, g: 3, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
