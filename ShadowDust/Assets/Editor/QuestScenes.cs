@@ -174,14 +174,16 @@ namespace ShadowDust.EditorTools
         static void ConvertShadowLevel(string path, ShadowCubesSettings settings, MediaPipeHandSource mediaPipe, QuestHandSource source, HandModel[] hands)
         {
             // 鏡頭版的綁骨手換成頭盔原生的手
+            var demo = One<LevelDemo>();
             foreach (var old in All<MediaPipeHandRig>())
             {
+                if (demo != null && System.Array.IndexOf(demo.Hands, old) >= 0) continue; // 示範的手不接手部追蹤，留著
                 Log(path, $"拿掉鏡頭版的手 {old.name}");
                 Object.DestroyImmediate(old.gameObject);
             }
             var projector = One<ShadowHandProjector>();
             projector.hands = hands;
-            projector.spot.intensity = 1.5f; // Quest 版是 Linear 色彩，原本的 3 會過曝
+            if (demo == null) projector.spot.intensity = 1.5f; // Quest 版是 Linear 色彩，原本的 3 會過曝；示範場景的牆很暗，照原本的亮度
             EditorUtility.SetDirty(projector);
 
             // 原本接 MediaPipeHandSource 的欄位改接 QuestHandSource；只收 MediaPipe 的欄位（測試工具）清空並關掉
@@ -221,9 +223,9 @@ namespace ShadowDust.EditorTools
             if (mediaPipeGo.transform.childCount == 0 && mediaPipeGo.GetComponents<Component>().Length == 1)
                 Object.DestroyImmediate(mediaPipeGo);
 
-            // 拼圖關卡兩隻手都會捏，不放「雙手捏住移動燈」，免得抓拼圖時燈跑掉
+            // 示範不用玩家動手；拼圖關卡兩隻手都會捏，不放「雙手捏住移動燈」，免得抓拼圖時燈跑掉
             QuestLightGrab grab = null;
-            if (One<PuzzleCube>() == null)
+            if (One<PuzzleCube>() == null && demo == null)
             {
                 grab = new GameObject("Quest Light Grab").AddComponent<QuestLightGrab>();
                 grab.settings = settings;
@@ -241,6 +243,30 @@ namespace ShadowDust.EditorTools
             message.text = message.GetComponent<TextMesh>();
             message.completion = One<LevelCompletion>();
             message.level01 = One<Level01Controller>();
+
+            // 示範場景：玩家只要看，不寫 PASS、不提示舉手；頭盔裡沒有 Esc，改成雙手舉到眼前跳過
+            if (demo != null)
+            {
+                message.message = "";
+                hint.gameObject.SetActive(false);
+                foreach (var h in hands) h.gameObject.SetActive(false); // 玩家自己的手和手影都不顯示，才不會跟示範的手混在一起；跳過和設定按鈕直接讀手部追蹤，不受影響
+                var so = new SerializedObject(demo);
+                so.FindProperty("skipHint").stringValue = "";
+                so.ApplyModifiedPropertiesWithoutUndo();
+
+                var skip = MakeText("Quest Skip Demo（雙手舉起跳過）", new Vector3(0f, -4.2f, -0.3f), Quaternion.identity, 0.05f, new Color(0.95f, 0.8f, 0.5f, 0.7f));
+                skip.font = demo.TextFont;
+                skip.GetComponent<MeshRenderer>().sharedMaterial = skip.font.material;
+                var raise = skip.gameObject.AddComponent<QuestRaiseHands>();
+                raise.source = source;
+                raise.head = Camera.main.transform;
+                raise.text = skip;
+                raise.action = QuestRaiseHands.Action.SkipDemo;
+                raise.demo = demo;
+                raise.prompt = "雙手舉到眼前，跳過";
+                raise.holdSeconds = 2f;
+                Log(path, "示範場景：雙手舉到眼前跳過");
+            }
 
             var level03 = One<Level03Controller>();
             if (level03 != null)
@@ -361,13 +387,20 @@ namespace ShadowDust.EditorTools
             var mat = MenuMaterial();
             var names = Paths.Select(Path.GetFileNameWithoutExtension).ToArray();
             var entries = new List<QuestSceneMenu.Entry>();
-            int level = 0;
+            int level = 0, stage = 0, tutorial = 0; // level 是 LevelManager 裡的順序，教學也算；stage、tutorial 只用來編號
             for (int i = 0; i < names.Length; i++)
             {
                 var e = new QuestSceneMenu.Entry { scene = names[i] };
                 if (i == 0) { e.kind = QuestSceneMenu.Kind.MainMenu; e.label = "主選單"; }
                 else if (names[i] == "Ending") { e.kind = QuestSceneMenu.Kind.Ending; e.label = "結局"; }
-                else { e.kind = QuestSceneMenu.Kind.Level; e.levelIndex = level; e.label = "第" + "一二三四五六七八九"[Mathf.Min(level, 8)] + "關"; level++; }
+                else
+                {
+                    e.kind = QuestSceneMenu.Kind.Level;
+                    e.levelIndex = level++;
+                    e.label = names[i].StartsWith("Tutorial")
+                        ? "示範" + Numeral(tutorial++)
+                        : "第" + Numeral(stage++) + "關";
+                }
                 entries.Add(e);
             }
             var menu = new GameObject("Quest Settings（右下角設定：靈敏度＋選場景）").AddComponent<QuestSceneMenu>();
@@ -378,6 +411,8 @@ namespace ShadowDust.EditorTools
             menu.entries = entries.ToArray();
             Log(path, "右下角加上設定：麥克風靈敏度、選場景 " + string.Join("、", entries.Select(e => e.label)));
         }
+
+        static char Numeral(int index) => "一二三四五六七八九"[Mathf.Min(index, 8)];
 
         static TextMesh MakeText(string name, Vector3 position, Quaternion rotation, float size, Color color)
         {

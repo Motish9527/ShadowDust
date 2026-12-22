@@ -4,12 +4,12 @@ using UnityEngine.XR.Hands;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// 主選單和結局沒有按鈕，頭盔裡改成舉起雙手：兩隻手都舉到眼前並維持一下，就開始遊戲或回到主選單。只在 Quest 場景裡用。
+/// 主選單和結局沒有按鈕，頭盔裡改成舉起雙手：兩隻手都舉到眼前並維持一下，就開始遊戲或回到主選單；示範場景用來跳過。只在 Quest 場景裡用。
 /// 手只是被頭盔看到不算，掌心要在眼前（見 HandUp）；而且要先看到一次手放下，免得上一個畫面舉著的手直接觸發。
 /// </summary>
 public class QuestRaiseHands : MonoBehaviour
 {
-    public enum Action { StartGame, ReturnToMainMenu }
+    public enum Action { StartGame, ReturnToMainMenu, SkipDemo }
 
     public QuestHandSource source;
     [Tooltip("頭（頭盔相機），用來判斷手是不是舉到眼前；沒填就用 Camera.main")]
@@ -18,6 +18,8 @@ public class QuestRaiseHands : MonoBehaviour
     public Action action;
     [Tooltip("主選單有開場演出時：舉手後播開場（開場播完自己進第一關），不直接進關卡")]
     public MainMenuController menu;
+    [Tooltip("SkipDemo 時要跳過的示範")]
+    public LevelDemo demo;
     [TextArea] public string prompt = "把雙手舉到眼前，開始遊戲";
     [Tooltip("兩隻手都要出現幾秒")]
     public float holdSeconds = 1.5f;
@@ -78,6 +80,12 @@ public class QuestRaiseHands : MonoBehaviour
         {
             text.text = "";
             menu.StartGame();
+            return;
+        }
+        if (action == Action.SkipDemo)
+        {
+            text.text = "";
+            demo.Skip();
             return;
         }
         LevelManager levels = LevelManager.Instance;

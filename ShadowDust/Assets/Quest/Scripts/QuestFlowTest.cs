@@ -68,6 +68,8 @@ public class QuestFlowTest : MonoBehaviour
         if (arduino)
             Check("Arduino：開場跌倒時送 j（猛拉一下）", Sent("j"), SentList());
 
+        yield return Demo();
+
         // Level001 從棺木醒來的運鏡：手放下看一段，再雙手舉起跳過（換場景後假手是新的一份）
         fake = One<QuestFakeHands>();
         fake.FreezeBothHands = false;
@@ -109,14 +111,16 @@ public class QuestFlowTest : MonoBehaviour
             piece.transform.position = piece.targetSlot.position;
         yield return new WaitForSeconds(0.5f);
         yield return PassShown("Level001", "01_level001_pass");
-        yield return WaitScene("Level002", 8f, "Level001 過關後進入 Level002");
+        yield return WaitScene("Tutorial002", 8f, "Level001 過關後進入第二關的示範");
+        yield return SecondDemo();
 
         yield return ArcTransition("Level002");
         yield return LevelChecks("Level002");
         One<LevelCompletion>().Complete();
         yield return new WaitForSeconds(0.5f);
         yield return PassShown("Level002", "02_level002_pass");
-        yield return WaitScene("Level003", 8f, "Level002 過關後進入 Level003");
+        yield return WaitScene("Tutorial003", 8f, "Level002 過關後進入第三關的示範");
+        yield return ThirdDemo();
 
         yield return ArcTransition("Level003");
         yield return LevelChecks("Level003");
@@ -180,7 +184,7 @@ public class QuestFlowTest : MonoBehaviour
         if (menu == null || cut == null)
         {
             Check("主選單：有開場演出", false, $"MainMenuController {menu != null}，QuestCutscene {cut != null}");
-            yield return WaitScene("Level001", 8f, "主選單：舉起雙手進入 Level001");
+            yield return WaitScene("Tutorial001", 8f, "主選單：舉起雙手進入示範");
             yield break;
         }
         float t = 0f;
@@ -204,12 +208,126 @@ public class QuestFlowTest : MonoBehaviour
         yield return Shot("00_opening_later");
         Check("開場：眼皮黑幕跟著 Timeline 變暗", darkest > 0.2f || cut.director.time < cut.director.duration * 0.5, $"最暗 {darkest:0.00}，播到 {cut.director.time:0.0}/{cut.director.duration:0.0} 秒");
         fake.Offset = Raised;
-        yield return WaitScene("Level001", cut.skipHoldSeconds + 6f, "開場：雙手舉起跳過，進 Level001");
+        yield return WaitScene("Tutorial001", cut.skipHoldSeconds + 6f, "開場：雙手舉起跳過，進示範");
     }
 
     // 重播的手掌心大約在眼睛下方 42 公分（胸口），往上 35 公分才是「舉到眼前」
     private static readonly Vector3 Raised = new Vector3(0f, 0.35f, 0f);
 
+    /// <summary>第一關前的示範：碎片掉下來，示範的手捏起來拼回壁畫，不用玩家動手，演完自動進 Level001。</summary>
+    private IEnumerator Demo()
+    {
+        var fake = One<QuestFakeHands>();
+        var demo = One<PuzzleDemo>();
+        var piece = One<PuzzleCube>();
+        if (demo == null || piece == null)
+        {
+            Check("示範：場景有示範流程", false, $"PuzzleDemo {demo != null}，PuzzleCube {piece != null}");
+            yield break;
+        }
+
+        fake.FreezeBothHands = false;
+        fake.ShowHands = false;
+        yield return WaitStep(demo, PuzzleDemoStep.RaiseHand, 8f, "示範：碎片掉下來，示範的手出現");
+        Check("示範：碎片離開缺口", !piece.isSnapped && Vector3.Distance(piece.transform.position, piece.targetSlot.position) > 1f, $"碎片 {piece.transform.position}");
+        yield return new WaitForSeconds(2.2f);
+        yield return Shot("01_demo_hand");
+        yield return WaitStep(demo, PuzzleDemoStep.Carry, 8f, "示範：捏住碎片");
+        yield return new WaitForSeconds(1.4f);
+        yield return Shot("01_demo_carry");
+        yield return WaitStep(demo, PuzzleDemoStep.Restored, 6f, "示範：碎片拼回壁畫");
+        yield return Shot("01_demo_restored");
+        yield return WaitScene("Level001", 12f, "示範：演完自動進 Level001");
+    }
+
+    /// <summary>第二關前的示範：捧起小鳥，碰牆掉回去，再走中間、碰印記開門、帶到終點，演完自動進 Level002。</summary>
+    private IEnumerator SecondDemo()
+    {
+        var fake = One<QuestFakeHands>();
+        var demo = One<BirdDemo>();
+        var bird = One<BirdController>();
+        var gate = One<GateController>();
+        if (demo == null || bird == null || gate == null)
+        {
+            Check("示範二：場景有示範流程", false, $"BirdDemo {demo != null}，BirdController {bird != null}，GateController {gate != null}");
+            yield break;
+        }
+
+        fake.FreezeBothHands = false;
+        fake.ShowHands = false;
+        yield return WaitStep(demo, BirdDemoStep.Carry, 14f, "示範二：雙手捧起小鳥");
+        Check("示範二：小鳥真的被捧著", bird.IsHeld, bird.State.ToString());
+        yield return Shot("02_demo_carry");
+        yield return WaitStep(demo, BirdDemoStep.HitWall, 8f, "示範二：碰到牆");
+        Check("示範二：小鳥因為碰牆掉落", demo.ShowedWallHit, $"{bird.State}，碰牆 {bird.HitWall}");
+        yield return new WaitForSeconds(0.3f);
+        yield return Shot("02_demo_wall");
+        yield return WaitStep(demo, BirdDemoStep.Mark, 16f, "示範二：走中間到印記");
+        Check("示範二：石門打開，小鳥還捧著", gate.IsOpen && bird.IsHeld, $"石門開 {gate.IsOpen}，{bird.State}");
+        yield return Shot("02_demo_mark");
+        yield return WaitStep(demo, BirdDemoStep.Leaving, 12f, "示範二：帶到終點");
+        Check("示範二：小鳥停在終點", bird.State == BirdState.Completed, bird.State.ToString());
+        yield return WaitScene("Level002", 8f, "示範二：演完自動進 Level002");
+    }
+
+    /// <summary>第三關前的示範：吹散霧、霧飄回來再吹、手掌擦掉錯字、食指寫字，演完自動進 Level003。</summary>
+    private IEnumerator ThirdDemo()
+    {
+        var fake = One<QuestFakeHands>();
+        var demo = One<WriteDemo>();
+        if (demo == null)
+        {
+            Check("示範三：場景有示範流程", false, "沒有 WriteDemo");
+            yield break;
+        }
+
+        fake.FreezeBothHands = false;
+        fake.ShowHands = false;
+        yield return WaitStep(demo, WriteDemoStep.Blow, 8f, "示範三：開始吹氣");
+        Check("示範三：一開始霧遮住牆，沒有開麥克風", demo.FogDensity >= 1f && One<QuestFogBlow>() == null, $"霧 {demo.FogDensity:0.00}，QuestFogBlow {One<QuestFogBlow>() != null}");
+        yield return new WaitForSeconds(2f);
+        yield return Shot("03_demo_blow");
+        yield return WaitStep(demo, WriteDemoStep.FogReturns, 8f, "示範三：霧吹開一半");
+        float blown = demo.FogDensity;
+        yield return WaitStep(demo, WriteDemoStep.BlowAgain, 6f, "示範三：再吹一次");
+        Check("示範三：停下來霧會飄回來", demo.FogDensity > blown + 0.05f, $"{blown:0.00} → {demo.FogDensity:0.00}");
+        yield return WaitStep(demo, WriteDemoStep.Erase, 10f, "示範三：霧吹散，開始擦字");
+        yield return WaitStep(demo, WriteDemoStep.Struggle, 12f, "示範三：被觸手抓住");
+        Check("示範三：手真的被抓住", demo.IsGrabbed, "抓住 " + demo.IsGrabbed);
+        yield return new WaitForSeconds(0.6f);
+        yield return Shot("03_demo_tentacle");
+        yield return WaitStep(demo, WriteDemoStep.EraseAgain, 8f, "示範三：甩手掙脫");
+        Check("示範三：真的掙脫了", demo.ShowedEscape && !demo.IsGrabbed, $"掙脫 {demo.ShowedEscape}，還抓著 {demo.IsGrabbed}");
+        yield return new WaitForSeconds(1.8f);
+        yield return Shot("03_demo_erase");
+        yield return WaitStep(demo, WriteDemoStep.Write, 10f, "示範三：擦完開始寫字");        Check("示範三：錯字真的擦掉了", demo.Erase.IsComplete, $"擦掉 {demo.Erase.Progress:0.00}");
+        yield return new WaitForSeconds(5f);
+        yield return Shot("03_demo_write");
+        yield return WaitStep(demo, WriteDemoStep.Done, 16f, "示範三：寫完");
+        Check("示範三：每一畫都寫完", demo.Writing.IsComplete, $"{demo.Writing.CompletedStrokes} / {demo.Writing.StrokeCount} 畫");
+        yield return WaitScene("Level003", 12f, "示範三：演完自動進 Level003");
+    }
+
+    private IEnumerator WaitStep(WriteDemo demo, WriteDemoStep step, float timeout, string name)
+    {
+        float t = 0f;
+        while (demo.Step != step && t < timeout) { t += Time.deltaTime; yield return null; }
+        Check(name, demo.Step == step, $"{t:0.0} 秒，現在是 {demo.Step}");
+    }
+
+    private IEnumerator WaitStep(PuzzleDemo demo, PuzzleDemoStep step, float timeout, string name)
+    {
+        float t = 0f;
+        while (demo.Step != step && t < timeout) { t += Time.deltaTime; yield return null; }
+        Check(name, demo.Step == step, $"{t:0.0} 秒，現在是 {demo.Step}");
+    }
+
+    private IEnumerator WaitStep(BirdDemo demo, BirdDemoStep step, float timeout, string name)
+    {
+        float t = 0f;
+        while (demo.Step != step && t < timeout) { t += Time.deltaTime; yield return null; }
+        Check(name, demo.Step == step, $"{t:0.0} 秒，現在是 {demo.Step}");
+    }
     private bool Sent(string command) => logs.Exists(l => l.StartsWith("[ArduinoLink] 送出 " + command));
     private string SentList() => string.Join(" ", logs.FindAll(l => l.StartsWith("[ArduinoLink] 送出")).ConvertAll(l => l.Substring(17)));
 
@@ -344,7 +462,7 @@ public class QuestFlowTest : MonoBehaviour
         int hit = Tap(QuestSceneMenu.ToggleIndex);
         yield return null;
         int scenes = menu.Count - QuestSceneMenu.FirstScene;
-        Check("右下角設定：戳「設定」展開", hit == 0 && menu.Open && scenes == 5 && menu.Label(0).text == "收起", $"按到 {hit}，展開 {menu.Open}，場景 {scenes} 個");
+        Check("右下角設定：戳「設定」展開", hit == 0 && menu.Open && scenes == 8 && menu.Label(0).text == "收起", $"按到 {hit}，展開 {menu.Open}，場景 {scenes} 個");
         bool fit = true;
         string sizes = "";
         for (int i = 0; i < menu.Count; i++)
@@ -383,7 +501,7 @@ public class QuestFlowTest : MonoBehaviour
         ArduinoLink.NoAir = true;
 
         // 從旁邊滑過去不算按
-        int second = QuestSceneMenu.FirstScene + 2;
+        int second = QuestSceneMenu.FirstScene + 4; // 主選單、示範一、第一關、示範二、第二關
         menu.Poke(2, menu.Button(second).TransformPoint(new Vector3(0.2f, 0f, 0.01f)));
         int slide = menu.Poke(2, Front(second, 0.01f));
         Check("右下角設定：手從旁邊滑過去不會按到", slide == -1 && SceneManager.GetActiveScene().name == "00. MainMenu", $"按到 {slide}");
@@ -391,7 +509,7 @@ public class QuestFlowTest : MonoBehaviour
 
         Tap(second);
         yield return WaitScene("Level002", 5f, "右下角設定：戳「第二關」跳到 Level002");
-        Check("右下角設定：跳關後關卡順序接得上", LevelManager.Instance != null && LevelManager.Instance.CurrentLevelIndex == 1,
+        Check("右下角設定：跳關後關卡順序接得上", LevelManager.Instance != null && LevelManager.Instance.CurrentLevelIndex == 3,
             LevelManager.Instance == null ? "沒有 LevelManager" : "CurrentLevelIndex " + LevelManager.Instance.CurrentLevelIndex);
         yield return new WaitForSeconds(1f);
         yield return Shot("05_scene_menu_level002");
