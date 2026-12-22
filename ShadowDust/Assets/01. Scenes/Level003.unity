@@ -2752,6 +2752,7 @@ GameObject:
   - component: {fileID: 427211212}
   - component: {fileID: 427211211}
   - component: {fileID: 427211213}
+  - component: {fileID: 427211214}
   m_Layer: 0
   m_Name: Level03 Manager
   m_TagString: Untagged
@@ -3009,6 +3010,20 @@ MonoBehaviour:
   - {fileID: 1641776428}
   fog: {fileID: 770651204}
   reflectionProbe: {fileID: 1229315558}
+--- !u!114 &427211214
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 427211205}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7931776792ada16438a53dbe7a78e1f9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ArduinoBinding
+  hardware: {fileID: 427211207}
+  attack: {fileID: 427211206}
 --- !u!1 &430269954
 GameObject:
   m_ObjectHideFlags: 0
@@ -16084,6 +16099,7 @@ MonoBehaviour:
   - {fileID: 6398826931164127997}
   - {fileID: 5415892618108943610}
   spot: {fileID: 1641776428}
+  parallel: {fileID: 0}
   target: {fileID: 1959375751}
   frame: {fileID: 2072536488}
   planeZ: -1
@@ -16745,6 +16761,7 @@ MonoBehaviour:
   - {fileID: 2086775686}
   - {fileID: 1158505788}
   - {fileID: 2098246234}
+  showOverlay: 1
 --- !u!114 &2072536484
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -18523,8 +18540,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e8ee8bb0ed2664fa284d2f88161c79ea, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ShadowDust.ShadowCubes.MediaPipeHandRig
-  source: {fileID: 1723482906}
   isLeft: 0
+  source: {fileID: 1723482906}
 --- !u!1 &5416087796496066963
 GameObject:
   m_ObjectHideFlags: 0
@@ -18682,8 +18699,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e8ee8bb0ed2664fa284d2f88161c79ea, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ShadowDust.ShadowCubes.MediaPipeHandRig
-  source: {fileID: 1723482906}
   isLeft: 1
+  source: {fileID: 1723482906}
 --- !u!1 &6452859098497783877
 GameObject:
   m_ObjectHideFlags: 0

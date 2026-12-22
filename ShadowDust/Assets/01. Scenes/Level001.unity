@@ -1149,6 +1149,7 @@ GameObject:
   m_Component:
   - component: {fileID: 275454871}
   - component: {fileID: 275454872}
+  - component: {fileID: 275454873}
   m_Layer: 0
   m_Name: IntroCutscene
   m_TagString: Untagged
@@ -1203,6 +1204,23 @@ PlayableDirector:
     m_References:
     - f5e2373979765ca4f8cf2ce58afa02f2: {fileID: 1223080600}
     - 17e981f6f3199f4438ced4e1fb4514ed: {fileID: 402678797}
+--- !u!114 &275454873
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 275454870}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4eb3dd265363b56469c9282d2fc866f4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ArduinoCue
+  director: {fileID: 275454872}
+  cues:
+  - time: 2.3
+    command: t
+  endCommand: r
 --- !u!1 &281888528
 GameObject:
   m_ObjectHideFlags: 0
@@ -3875,20 +3893,20 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Level01Intro
   director: {fileID: 275454872}
-  introSet: {fileID: 1831084295}
   mainCamera: {fileID: 2065982139}
   brain: {fileID: 2065982144}
-  eyes: {fileID: 2065982142}
   pausedBehaviours:
   - {fileID: 905651751}
   - {fileID: 2072536483}
   - {fileID: 5415892618108943610}
   - {fileID: 6398826931164127997}
-  pinchCursor: {fileID: 881184155}
   preview: {fileID: 2072536485}
   skipKey: 27
   skipHint: "\u6309 Esc \u8DF3\u904E"
   skipFadeSeconds: 0.35
+  introSet: {fileID: 1831084295}
+  eyes: {fileID: 2065982142}
+  pinchCursor: {fileID: 881184155}
 --- !u!1 &939444294
 GameObject:
   m_ObjectHideFlags: 0
@@ -8469,6 +8487,7 @@ MonoBehaviour:
   - {fileID: 6398826931164127997}
   - {fileID: 5415892618108943610}
   spot: {fileID: 1641776428}
+  parallel: {fileID: 0}
   target: {fileID: 1959375751}
   frame: {fileID: 2072536488}
   planeZ: -1
@@ -9167,6 +9186,7 @@ MonoBehaviour:
   - {fileID: 2086775686}
   - {fileID: 1158505788}
   - {fileID: 2098246234}
+  showOverlay: 1
 --- !u!114 &2072536484
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -10918,8 +10938,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e8ee8bb0ed2664fa284d2f88161c79ea, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ShadowDust.ShadowCubes.MediaPipeHandRig
-  source: {fileID: 1723482906}
   isLeft: 0
+  source: {fileID: 1723482906}
 --- !u!1 &5416087796496066963
 GameObject:
   m_ObjectHideFlags: 0
@@ -11077,8 +11097,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e8ee8bb0ed2664fa284d2f88161c79ea, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ShadowDust.ShadowCubes.MediaPipeHandRig
-  source: {fileID: 1723482906}
   isLeft: 1
+  source: {fileID: 1723482906}
 --- !u!1 &6452859098497783877
 GameObject:
   m_ObjectHideFlags: 0

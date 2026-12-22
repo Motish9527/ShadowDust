@@ -23,8 +23,9 @@ public class QuestSceneMenu : QuestPokePanel
 
     public Entry[] entries;
 
-    // 按鈕編號：0 設定開關、1 －、2 靈敏度數字、3 ＋、4.. 場景
-    public const int MinusIndex = 1, ValueIndex = 2, PlusIndex = 3, FirstScene = 4;
+    // 按鈕編號：0 設定開關、1 －、2 靈敏度數字、3 ＋、4 拉力－、5 拉力數字、6 拉力＋、7.. 場景
+    public const int MinusIndex = 1, ValueIndex = 2, PlusIndex = 3;
+    public const int TensionMinusIndex = 4, TensionValueIndex = 5, TensionPlusIndex = 6, FirstScene = 7;
 
     static readonly Color MeterColor = new Color(1f, 0.7f, 0.25f, 0.95f);
 
@@ -40,11 +41,15 @@ public class QuestSceneMenu : QuestPokePanel
         Make(MinusIndex, "－", new Vector2(-half, Row), new Vector2(side, buttonSize.y));
         Make(ValueIndex, "", new Vector2(0f, Row), new Vector2(middle, buttonSize.y), "靈敏度");
         Make(PlusIndex, "＋", new Vector2(half, Row), new Vector2(side, buttonSize.y));
+        // 拉繩的初始拉力（Arduino）：－ 放鬆一點、＋ 收緊一點
+        Make(TensionMinusIndex, "－", new Vector2(-half, 2 * Row), new Vector2(side, buttonSize.y), "拉力－");
+        Make(TensionValueIndex, "", new Vector2(0f, 2 * Row), new Vector2(middle, buttonSize.y), "拉力");
+        Make(TensionPlusIndex, "＋", new Vector2(half, 2 * Row), new Vector2(side, buttonSize.y), "拉力＋");
         string current = SceneManager.GetActiveScene().name;
         for (int k = 0; k < entries.Length; k++)
         {
             string label = entries[k].scene == current ? "● " + entries[k].label : entries[k].label;
-            Make(FirstScene + k, label, new Vector2(0f, (2 + k) * Row), buttonSize);
+            Make(FirstScene + k, label, new Vector2(0f, (3 + k) * Row), buttonSize);
         }
 
         // 靈敏度數字下面的音量條：吹氣時看得到現在吹多大
@@ -64,15 +69,20 @@ public class QuestSceneMenu : QuestPokePanel
 
         blow = FindAnyObjectByType<QuestFogBlow>();
         ShowValue();
+        ShowTension();
         SetOpen(false);
     }
 
-    protected override bool IsPressable(int i) => i != ValueIndex;
+    protected override bool IsPressable(int i) => i != ValueIndex && i != TensionValueIndex;
     protected override bool Blocked => loading;
     protected override bool IsCurrent(int i) => i >= FirstScene && entries[i - FirstScene].scene == SceneManager.GetActiveScene().name;
-    protected override void WhileOpen() => UpdateMeter();
+    protected override void WhileOpen()
+    {
+        UpdateMeter();
+        ShowTension();
+    }
 
-    /// <summary>1／3 = 靈敏度減／加，4.. = 跳到 entries[i - 4]。</summary>
+    /// <summary>1／3 = 靈敏度減／加，4／6 = 拉力鬆／緊，7.. = 跳到 entries[i - 7]。</summary>
     protected override void OnPress(int i)
     {
         if (i == MinusIndex || i == PlusIndex)
@@ -82,11 +92,28 @@ public class QuestSceneMenu : QuestPokePanel
             ShowValue();
             return;
         }
+        if (i == TensionMinusIndex || i == TensionPlusIndex)
+        {
+            if (i == TensionPlusIndex) ArduinoTension.Tighten();
+            else ArduinoTension.Loosen();
+            ShowTension();
+            return;
+        }
         if (i >= FirstScene)
             Go(entries[i - FirstScene]);
     }
 
     private void ShowValue() => labels[ValueIndex].text = $"靈敏度 {QuestMicSensitivity.Value}";
+
+    /// <summary>拉力：累計微調秒數（正 = 比開機時緊）；Arduino 沒接上或正在拉時顯示原因。</summary>
+    private void ShowTension()
+    {
+        string text;
+        if (!ArduinoLink.Connected) text = "拉力 未接";
+        else if (!ArduinoLink.Loose || ArduinoLink.Binding) text = "拉力 拉住中";
+        else text = $"拉力 {ArduinoTension.TotalMs / 1000f:+0.0;-0.0;0.0}";
+        if (labels[TensionValueIndex].text != text) labels[TensionValueIndex].text = text;
+    }
 
     private void UpdateMeter()
     {

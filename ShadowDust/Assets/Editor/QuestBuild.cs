@@ -49,6 +49,7 @@ namespace ShadowDust.EditorTools
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, appId);
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            PlayerSettings.Android.forceInternetPermission = true; // ArduinoLink 用 UDP 跟電腦上的中繼溝通
             PlayerSettings.Android.minSdkVersion = (AndroidSdkVersions)29;
             PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)34;
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
