@@ -18,12 +18,15 @@ public class QuestFlowTest : MonoBehaviour
     private readonly StringBuilder json = new StringBuilder();
     private readonly List<string> logs = new List<string>();
     private int pass, total;
+    private bool arduino; // -questarduino：有接 Arduino（拉繩），一起檢查指令和回報。會真的拉繩，不充氣
 
     private void Awake()
     {
         var args = System.Environment.GetCommandLineArgs();
         for (int i = 0; i < args.Length - 1; i++)
             if (args[i] == "-questflowtest") dir = args[i + 1];
+        foreach (var a in args)
+            if (a == "-questarduino") arduino = true;
         if (dir == null || instance != null)
         {
             Destroy(gameObject);
@@ -46,6 +49,8 @@ public class QuestFlowTest : MonoBehaviour
         var fake = One<QuestFakeHands>();
         Check("主選單：假的手部追蹤有啟動", fake != null && fake.Running, fake == null ? "沒有 QuestFakeHands" : "Running " + fake.Running);
         yield return Shot("00_menu");
+        ArduinoLink.NoAir = true; // 測試一律不充氣
+        if (arduino) yield return ArduinoMenu();
         // 兩隻手看得到但放低（眼睛下方 50 公分以上），不能開始遊戲
         fake.FreezeBothHands = true;
         fake.Offset = new Vector3(0f, -0.5f, 0f);
@@ -60,6 +65,8 @@ public class QuestFlowTest : MonoBehaviour
         Check("主選單：雙手舉到眼前才算", QuestRaiseHands.BothUp(One<QuestHandSource>(), Camera.main.transform),
             QuestRaiseHands.Describe(One<QuestHandSource>(), Camera.main.transform));
         yield return Opening(fake);
+        if (arduino)
+            Check("Arduino：開場跌倒時送 j（猛拉一下）", Sent("j"), SentList());
 
         // Level001 從棺木醒來的運鏡：手放下看一段，再雙手舉起跳過（換場景後假手是新的一份）
         fake = One<QuestFakeHands>();
@@ -81,6 +88,8 @@ public class QuestFlowTest : MonoBehaviour
         var spot = introRig.customSpot ? introRig.headPosition : introRig.settings.questHeadPosition;
         Check("Level001：雙手舉起跳過運鏡，回到玩的位置", intro != null && !intro.IsPlaying && !cut.Following && Vector3.Distance(Camera.main.transform.position, spot) < 0.05f,
             $"{waited:0.0} 秒，頭 {Camera.main.transform.position}，預定 {spot}，大小 {introRig.transform.localScale.x}");
+        if (arduino)
+            Check("Arduino：醒來時送 t（慢慢收緊），跳過後送 r（放鬆）", Sent("t") && logs.FindLastIndex(l => l.StartsWith("[ArduinoLink] 送出 r")) > logs.FindLastIndex(l => l.StartsWith("[ArduinoLink] 送出 t")), SentList());
 
         fake.Offset = Vector3.zero;
         yield return LevelChecks("Level001");
@@ -102,12 +111,14 @@ public class QuestFlowTest : MonoBehaviour
         yield return PassShown("Level001", "01_level001_pass");
         yield return WaitScene("Level002", 8f, "Level001 過關後進入 Level002");
 
+        yield return ArcTransition("Level002");
         yield return LevelChecks("Level002");
         One<LevelCompletion>().Complete();
         yield return new WaitForSeconds(0.5f);
         yield return PassShown("Level002", "02_level002_pass");
         yield return WaitScene("Level003", 8f, "Level002 過關後進入 Level003");
 
+        yield return ArcTransition("Level003");
         yield return LevelChecks("Level003");
         var level03 = One<Level03Controller>();
         var blow = One<QuestFogBlow>();
@@ -140,6 +151,7 @@ public class QuestFlowTest : MonoBehaviour
         blow.simulatedBlow = 0f;
         Check("Level003：吹氣後霧散開，看到壁畫", level03.State != Level03State.Fogged, $"{t:0.0} 秒後 {level03.State}，霧 {One<FogController>().Density:0.00}");
         yield return Shot("03_level003_mural");
+        if (arduino) yield return ArduinoGrab();
         One<LevelCompletion>().Complete();
         yield return new WaitForSeconds(0.5f);
         yield return PassShown("Level003", "03_level003_pass");
@@ -197,6 +209,78 @@ public class QuestFlowTest : MonoBehaviour
 
     // 重播的手掌心大約在眼睛下方 42 公分（胸口），往上 35 公分才是「舉到眼前」
     private static readonly Vector3 Raised = new Vector3(0f, 0.35f, 0f);
+
+    private bool Sent(string command) => logs.Exists(l => l.StartsWith("[ArduinoLink] 送出 " + command));
+    private string SentList() => string.Join(" ", logs.FindAll(l => l.StartsWith("[ArduinoLink] 送出")).ConvertAll(l => l.Substring(17)));
+
+    /// <summary>主選單：Unity 自己開序列埠（或找到電腦中繼），收到 Arduino 回報，讀到 WIND_MS，送出 e、z。</summary>
+    private IEnumerator ArduinoMenu()
+    {
+        float t = 0f;
+        while (!(ArduinoLink.Connected && Sent("z")) && t < 8f) { t += Time.deltaTime; yield return null; }
+        string how = ArduinoLink.SerialOpen ? "序列埠" : ArduinoLink.RelayFound ? "電腦中繼" : "沒接上";
+        Check("Arduino：接上而且每 0.1 秒有回報", ArduinoLink.Connected, $"{how}，{t:0.0} 秒");
+        Check("Arduino：主選單送 e（全部解除）和 z（換下一位玩家）", Sent("e") && Sent("z"), SentList());
+        t = 0f;
+        while (!logs.Exists(l => l.Contains("WIND_MS=")) && t < 3f) { t += Time.deltaTime; yield return null; }
+        Check("Arduino：讀到拉繩設定（回 ? 的 SET:）", logs.Exists(l => l.Contains("WIND_MS=")), $"WIND_MS {ArduinoLink.WindMs}");
+    }
+
+    /// <summary>Level003 看到壁畫後：觸手抓住手 → 送 b，Arduino 回報 BIND:1；沒甩手 10 秒後 Arduino 逾時（TIMEOUT）放鬆，觸手放開。</summary>
+    private IEnumerator ArduinoGrab()
+    {
+        var fake = One<QuestFakeHands>();
+        var attack = One<ShadowAttackController>();
+        fake.ShowHands = true;
+        fake.FreezeBothHands = true;
+        fake.Offset = Vector3.zero;
+        float t = 0f;
+        while (attack.State != AttackState.Holding && t < 20f) { t += Time.deltaTime; yield return null; }
+        Check("Level003：觸手抓住一隻手", attack.State == AttackState.Holding, $"{t:0.0} 秒後 {attack.State}");
+        if (attack.State != AttackState.Holding) yield break;
+        float w = 0f;
+        if (ArduinoLink.NoAir)
+        {
+            yield return Shot("03_level003_grab");
+            while (attack.State == AttackState.Holding && w < 8f) { w += Time.deltaTime; yield return null; }
+            Check("不充氣：抓住時沒有送 b、沒有束縛，觸手自己放開", !Sent("b") && !ArduinoLink.Binding && attack.State != AttackState.Holding && w < 5f,
+                $"{w:0.0} 秒後 {attack.State}，BIND {ArduinoLink.Binding}，送出：{SentList()}");
+            yield break;
+        }
+        while (!ArduinoLink.Binding && w < 2f) { w += Time.deltaTime; yield return null; }
+        Check("Arduino：抓住時送 b，Arduino 回報拉繩中（BIND:1）", Sent("b") && ArduinoLink.Binding, $"{SentList()}，BIND {ArduinoLink.Binding}，{w:0.0} 秒");
+        yield return Shot("03_level003_grab");
+        w = 0f;
+        while (attack.State == AttackState.Holding && w < 16f) { w += Time.deltaTime; yield return null; }
+        bool timeout = logs.Exists(l => l.Contains("Arduino 事件 TIMEOUT") || l.Contains("Arduino 事件 ESCAPE"));
+        yield return new WaitForSeconds(0.5f);
+        Check("Arduino：沒甩手時 Arduino 逾時放鬆，觸手跟著放開", timeout && attack.State != AttackState.Holding && !ArduinoLink.Binding,
+            $"{w:0.0} 秒，事件 {timeout}，{attack.State}，BIND {ArduinoLink.Binding}，拉繩全鬆 {ArduinoLink.Loose}");
+    }
+
+    /// <summary>進 Level002、Level003 的弧形轉場：頭盔架跟著運鏡轉，手放低不跳過，雙手舉到眼前跳過，回到這一關玩的位置。</summary>
+    private IEnumerator ArcTransition(string level)
+    {
+        var fake = One<QuestFakeHands>();
+        var arc = One<LevelArcTransition>();
+        var cut = One<QuestCutscene>();
+        if (arc == null || cut == null) { Check($"{level}：有弧形轉場", false, $"LevelArcTransition {arc != null}，QuestCutscene {cut != null}"); yield break; }
+        fake.FreezeBothHands = true;
+        fake.Offset = new Vector3(0f, -0.5f, 0f);
+        yield return new WaitForSeconds(0.8f);
+        Check($"{level}：弧形轉場在播，頭盔架跟著運鏡", arc.IsPlaying && cut.Following && cut.SkipHeld == 0f,
+            $"播放 {arc.IsPlaying}，跟著 {cut.Following}，累計 {cut.SkipHeld:0.0} 秒");
+        yield return Shot(level.ToLower() + "_arc");
+        fake.Offset = Raised;
+        float waited = 0f;
+        while (arc.IsPlaying && waited < 10f) { waited += Time.deltaTime; yield return null; }
+        yield return new WaitForSeconds(1f);
+        var rig = One<QuestRig>();
+        var spot = rig.customSpot ? rig.headPosition : rig.settings.questHeadPosition;
+        Check($"{level}：轉場結束回到這一關玩的位置", !arc.IsPlaying && !cut.Following && Vector3.Distance(Camera.main.transform.position, spot) < 0.05f,
+            $"{waited:0.0} 秒，頭 {Camera.main.transform.position}，預定 {spot}，大小 {rig.transform.localScale.x}");
+        fake.Offset = Vector3.zero;
+    }
 
     private IEnumerator LevelChecks(string level)
     {
@@ -289,6 +373,14 @@ public class QuestFlowTest : MonoBehaviour
         float g2 = QuestMicSensitivity.GainScale;
         QuestMicSensitivity.Value = QuestMicSensitivity.Default;
         Check("右下角設定：靈敏度越高吹氣越容易推動霧", g8 > 1.8f && o8 < 0f && g2 < 0.6f, $"8 格強度 x{g8:0.00}、門檻 {o8:0.0} dB；2 格強度 x{g2:0.00}");
+
+        // 充氣開關：預設不充氣，戳一下變會充氣，再戳回來
+        string air0 = menu.Label(QuestSceneMenu.AirIndex).text;
+        Tap(QuestSceneMenu.AirIndex);
+        bool airOn = !ArduinoLink.NoAir && menu.Label(QuestSceneMenu.AirIndex).text == "會充氣";
+        Tap(QuestSceneMenu.AirIndex);
+        Check("右下角設定：充氣開關預設「不充氣」，可以切換", air0 == "不充氣" && airOn && ArduinoLink.NoAir, $"{air0} → 會充氣 {airOn} → 不充氣 {ArduinoLink.NoAir}");
+        ArduinoLink.NoAir = true;
 
         // 從旁邊滑過去不算按
         int second = QuestSceneMenu.FirstScene + 2;

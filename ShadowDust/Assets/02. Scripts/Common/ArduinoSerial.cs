@@ -1,9 +1,11 @@
 using System.Collections.Concurrent;
 using System.Threading;
-#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
+#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN || UNITY_EDITOR_OSX || UNITY_STANDALONE_OSX
 using System;
 using System.Collections.Generic;
 using System.IO.Ports;
+#endif
+#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
 using Microsoft.Win32;
 #endif
 
@@ -13,6 +15,7 @@ using Microsoft.Win32;
 /// - 在背景執行緒一次讀一整行（Arduino 每 0.1 秒送一行狀態），不在 Update 裡逐字讀，畫面不會卡；
 /// - 沒接、被拔掉或被別的程式佔住時每 2 秒重試，不會丟例外；
 /// - 自動找 USB 序列埠，跳過藍牙的虛擬 COM 埠。
+/// Mac 上（編輯器、Mac 測試版）也一樣直接開 /dev/cu.usbmodem…。
 /// 頭盔（Android）上沒有序列埠，這裡什麼都不做，ArduinoLink 改走電腦中繼。
 /// 專案的 API Compatibility Level 要是 .NET Framework 才有 System.IO.Ports。
 /// </summary>
@@ -33,7 +36,7 @@ public class ArduinoSerial
     /// <summary>連線狀態的說明（已接上、斷線、被佔住…），給 log 用。接上時是「已接上 COMx」。</summary>
     public bool TryReadEvent(out string note) => events.TryDequeue(out note);
 
-#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
+#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN || UNITY_EDITOR_OSX || UNITY_STANDALONE_OSX
     const int RetryMs = 2000;
     readonly object writeLock = new object();
     SerialPort port;
@@ -127,7 +130,7 @@ public class ArduinoSerial
                 events.Enqueue($"已接上 {name}（{baud}）");
                 return true;
             }
-            catch (UnauthorizedAccessException)
+            catch (Exception e) when (e is UnauthorizedAccessException || e.Message.IndexOf("busy", StringComparison.OrdinalIgnoreCase) >= 0)
             {
                 Report($"{name} 被別的程式佔住（電腦中繼或 Arduino IDE 的序列埠監控視窗），改走電腦中繼");
             }
@@ -169,6 +172,21 @@ public class ArduinoSerial
             result.Add(preferred);
             return result;
         }
+#if UNITY_EDITOR_OSX || UNITY_STANDALONE_OSX
+        // Mac：Arduino 原廠板是 cu.usbmodem…，副廠板（CH340、CP210x、FTDI）是 cu.wchusbserial…、cu.SLAB_USBtoUART、cu.usbserial…；
+        // 藍牙和 debug-console 不列
+        foreach (var pattern in new[] { "cu.usbmodem*", "cu.usbserial*", "cu.wchusbserial*", "cu.SLAB_USBtoUART*" })
+        {
+            try
+            {
+                var found = System.IO.Directory.GetFiles("/dev", pattern);
+                Array.Sort(found, StringComparer.Ordinal);
+                result.AddRange(found);
+            }
+            catch (Exception) { }
+        }
+        return result;
+#else
         try
         {
             using (var key = Registry.LocalMachine.OpenSubKey(@"HARDWARE\DEVICEMAP\SERIALCOMM"))
@@ -196,9 +214,10 @@ public class ArduinoSerial
         catch (Exception) { }
         result.AddRange(SerialPort.GetPortNames()); // 讀不到登錄檔就全部試
         return result;
+#endif
     }
 #else
-    // 頭盔（Android）、Mac：沒有可以直接開的序列埠
+    // 頭盔（Android）：沒有可以直接開的序列埠
     public void Start(string preferredPort, int baudRate) { }
     public void Stop() { }
     public void Write(string text) { }

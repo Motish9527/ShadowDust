@@ -23,9 +23,9 @@ public class QuestSceneMenu : QuestPokePanel
 
     public Entry[] entries;
 
-    // 按鈕編號：0 設定開關、1 －、2 靈敏度數字、3 ＋、4 拉力－、5 拉力數字、6 拉力＋、7.. 場景
+    // 按鈕編號：0 設定開關、1 －、2 靈敏度數字、3 ＋、4 拉力－、5 拉力數字、6 拉力＋、7 充氣開關、8.. 場景
     public const int MinusIndex = 1, ValueIndex = 2, PlusIndex = 3;
-    public const int TensionMinusIndex = 4, TensionValueIndex = 5, TensionPlusIndex = 6, FirstScene = 7;
+    public const int TensionMinusIndex = 4, TensionValueIndex = 5, TensionPlusIndex = 6, AirIndex = 7, FirstScene = 8;
 
     static readonly Color MeterColor = new Color(1f, 0.7f, 0.25f, 0.95f);
 
@@ -45,11 +45,12 @@ public class QuestSceneMenu : QuestPokePanel
         Make(TensionMinusIndex, "－", new Vector2(-half, 2 * Row), new Vector2(side, buttonSize.y), "拉力－");
         Make(TensionValueIndex, "", new Vector2(0f, 2 * Row), new Vector2(middle, buttonSize.y), "拉力");
         Make(TensionPlusIndex, "＋", new Vector2(half, 2 * Row), new Vector2(side, buttonSize.y), "拉力＋");
+        Make(AirIndex, "", new Vector2(0f, 3 * Row), buttonSize, "充氣開關");
         string current = SceneManager.GetActiveScene().name;
         for (int k = 0; k < entries.Length; k++)
         {
             string label = entries[k].scene == current ? "● " + entries[k].label : entries[k].label;
-            Make(FirstScene + k, label, new Vector2(0f, (3 + k) * Row), buttonSize);
+            Make(FirstScene + k, label, new Vector2(0f, (4 + k) * Row), buttonSize);
         }
 
         // 靈敏度數字下面的音量條：吹氣時看得到現在吹多大
@@ -70,6 +71,7 @@ public class QuestSceneMenu : QuestPokePanel
         blow = FindAnyObjectByType<QuestFogBlow>();
         ShowValue();
         ShowTension();
+        ShowAir();
         SetOpen(false);
     }
 
@@ -82,7 +84,7 @@ public class QuestSceneMenu : QuestPokePanel
         ShowTension();
     }
 
-    /// <summary>1／3 = 靈敏度減／加，4／6 = 拉力鬆／緊，7.. = 跳到 entries[i - 7]。</summary>
+    /// <summary>1／3 = 靈敏度減／加，4／6 = 拉力鬆／緊，7 = 充氣開關，8.. = 跳到 entries[i - 8]。</summary>
     protected override void OnPress(int i)
     {
         if (i == MinusIndex || i == PlusIndex)
@@ -99,11 +101,19 @@ public class QuestSceneMenu : QuestPokePanel
             ShowTension();
             return;
         }
+        if (i == AirIndex)
+        {
+            ArduinoLink.NoAir = !ArduinoLink.NoAir;
+            ShowAir();
+            return;
+        }
         if (i >= FirstScene)
             Go(entries[i - FirstScene]);
     }
 
     private void ShowValue() => labels[ValueIndex].text = $"靈敏度 {QuestMicSensitivity.Value}";
+
+    private void ShowAir() => labels[AirIndex].text = ArduinoLink.NoAir ? "不充氣" : "會充氣";
 
     /// <summary>拉力：累計微調秒數（正 = 比開機時緊）；Arduino 沒接上或正在拉時顯示原因。</summary>
     private void ShowTension()

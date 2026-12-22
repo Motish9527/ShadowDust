@@ -34,11 +34,24 @@ Windows 上專案放淺一點的資料夾，例如 `C:\ShadowDust`，避免路�
 - **Level002 小鳥迷宮**：兩隻手並攏靠近小鳥把它捧起來，雙手一起移動帶牠走。照順序碰印記打開石門，帶到終點就過關。兩手分開、高低差太大或碰到牆，小鳥會飛回上一個印記。
 - **Level003 霧牆**：
   1. 對著頭盔下緣吹氣把霧吹散，吹越用力散越快。
-  2. 看到壁畫後觸手會抓手，被抓住 3 秒自動掙脫。霧會重新長回來。
+  2. 看到壁畫後觸手會抓手。沒接 Arduino 時被抓住 3 秒自動掙脫；接了 Arduino 拉繩，要甩手掙脫，10 秒沒掙脫 Arduino 會自己放鬆。霧會重新長回來。
   3. 字換成 WHO ARE YOU？後再吹散一次。
   4. 手掌張開對著牆抹，把名字擦掉。
   5. 伸出食指照筆順寫字，寫完過關。
 - **結局**：雙手舉到眼前回主選單。
+
+## 接 Arduino 拉繩
+
+Arduino Mega 用 USB 接在電腦上（燒 Motish 的拉繩程式，115200）。遊戲在這些時候送指令：主選單 e（全部解除）、z（換下一位）；開場跌倒 j；Level001 醒來 t，結束 r；Level003 觸手抓住 b，放開 x。
+
+- **頭盔單機玩（APK）**：頭盔碰不到電腦的序列埠，電腦要開中繼，頭盔和電腦連同一個 Wi-Fi。
+  - Mac：雙擊 `tools/arduino_relay.command`（要 pyserial：`python3 -m pip install pyserial`）。第一次會問要不要允許連入網路，按允許。
+  - Windows：雙擊 `tools/arduino_relay.bat`。
+  - 中繼視窗可以直接打指令按 Enter 送給 Arduino（例如 `?` 看設定、`e` 全部放鬆）。
+- **用 Quest Link 在 Windows 玩、或在 Mac／Windows 跑測試版**：Unity 直接開 Arduino 的序列埠，不用開中繼。中繼開著時 Unity 會改走中繼。
+- **預設不充氣**：右下角設定有「不充氣／會充氣」開關。不充氣時遊戲不送 `b`，Level003 被抓住時氣囊不充、繩子也不拉（`b` 同時管這兩個），3 秒後自動放開。其他拉繩照常。
+- Arduino IDE 的序列埠監控視窗要關掉，不然序列埠被佔住。
+- 右下角設定的「拉力 －／＋」調繩子的初始鬆緊，只有接上 Arduino、繩子是鬆的時候能調。
 
 ## 想調整
 
@@ -75,7 +88,7 @@ Windows 上專案放淺一點的資料夾，例如 `C:\ShadowDust`，避免路�
 
 `-questflowtest 輸出資料夾 -questreplay Tests/hand3d_replay.jsonl`
 
-會用錄好的手從主選單走到結局，在輸出資料夾留下截圖和 result.json。
+會用錄好的手從主選單走到結局，在輸出資料夾留下截圖和 result.json。有接 Arduino 時再加 `-questarduino`，會一起檢查送出的指令和 Arduino 的回報；這會真的拉繩和充氣。
 
 ## 有問題
 

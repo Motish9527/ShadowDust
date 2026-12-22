@@ -13,7 +13,7 @@ using UnityEngine.SceneManagement;
 /// 1. 用 Quest Link 玩（Unity 在電腦上跑：編輯器按 Play 或 Windows 執行檔）：
 ///    直接開 Arduino 的序列埠（115200），跟 Unity_Arduino_Communication_Example 一樣，不用開中繼。
 ///    預設自動找 USB 序列埠（跳過藍牙），要指定就在執行檔加 -arduinoport COM5，或改 PreferredPort。
-/// 2. 頭盔單機玩（APK）：頭盔碰不到電腦的序列埠，改由電腦跑 tools/arduino_relay.bat 轉成 UDP：
+/// 2. 頭盔單機玩（APK）：頭盔碰不到電腦的序列埠，改由電腦跑 tools/arduino_relay.bat（Mac：tools/arduino_relay.command）轉成 UDP：
 ///      遊戲 → 電腦：UDP 5072，"HELLO"（每秒一次，讓電腦知道頭盔在哪）、"CMD:b"（送給 Arduino 的字母）
 ///      電腦 → 遊戲：UDP 5071，"RELAY:..."（電腦的狀態）、Arduino 的每一行原文
 ///    在電腦上跑時如果中繼已經佔住序列埠，也會自動改走中繼。
@@ -54,6 +54,24 @@ public class ArduinoLink : MonoBehaviour
     /// <summary>Arduino 目前的 WIND_MS（從全鬆到全緊轉幾毫秒），從 "SET:" 那行讀到；還沒讀到時是程式預設的 600。</summary>
     public static int WindMs { get; private set; } = 600;
 
+    const string NoAirKey = "ArduinoNoAir";
+
+    /// <summary>
+    /// 不充氣（預設打開）：任何地方送的 b 都不會送到 Arduino。b 同時管充氣和束縛拉繩，所以 Level003 被抓住時繩子也不拉。
+    /// 右下角設定可以切換，會存起來。打開時如果正在束縛，馬上送 e 解除。
+    /// </summary>
+    public static bool NoAir
+    {
+        get => PlayerPrefs.GetInt(NoAirKey, 1) != 0;
+        set
+        {
+            PlayerPrefs.SetInt(NoAirKey, value ? 1 : 0);
+            PlayerPrefs.Save();
+            Debug.Log("[ArduinoLink] " + (value ? "不充氣（不送 b）" : "會充氣"));
+            if (value && Binding) Send('e');
+        }
+    }
+
     /// <summary>送一個指令字母給 Arduino（例如 'b' 束縛開始）。中繼不在時直接丟掉。</summary>
     public static void Send(char command) => SendText(command.ToString());
 
@@ -61,6 +79,12 @@ public class ArduinoLink : MonoBehaviour
     public static void SendText(string commands)
     {
         if (instance == null || string.IsNullOrEmpty(commands)) return;
+        if (commands.IndexOf('b') >= 0 && NoAir)
+        {
+            Debug.Log($"[ArduinoLink] 不充氣：擋下 {commands} 裡的 b");
+            commands = commands.Replace("b", "");
+            if (commands.Length == 0) return;
+        }
         if (instance.serial.IsOpen)
         {
             Debug.Log($"[ArduinoLink] 送出 {commands}（{instance.serial.PortName}）");

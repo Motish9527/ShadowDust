@@ -38,7 +38,7 @@ public class ArduinoBinding : MonoBehaviour
 
     private void OnGrabbed(HandSide side)
     {
-        if (bound) return;
+        if (bound || ArduinoLink.NoAir) return; // 不充氣時不束縛，由 QuestAutoEscape 幾秒後放開
         bound = true;
         ArduinoLink.Send('b');
     }
