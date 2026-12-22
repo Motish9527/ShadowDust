@@ -362,6 +362,7 @@ namespace ShadowDust.EditorTools
             var menu = new GameObject("Quest Settings（右下角設定：靈敏度＋選場景）").AddComponent<QuestSceneMenu>();
             menu.source = source;
             menu.head = cam.transform;
+            menu.offset = new Vector3(0.28f, -0.25f, 0.31f); // 右 42 度、下 31 度：轉頭才看得到，展開也不擋正前方的牆
             menu.panelMaterial = mat;
             menu.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             menu.entries = entries.ToArray();

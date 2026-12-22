@@ -364,9 +364,18 @@ public class QuestFlowTest : MonoBehaviour
         yield return new WaitForSeconds(1f);
         var menu = One<QuestSceneMenu>();
         if (menu == null) { Check("右下角設定：選單存在", false, "沒有 QuestSceneMenu"); yield break; }
-        Vector3 v = Camera.main.WorldToViewportPoint(menu.Button(0).position);
-        Check("右下角設定：按鈕在視野右下角，寫「設定」", v.z > 0f && v.x > 0.6f && v.x < 0.98f && v.y > 0.02f && v.y < 0.4f && menu.Label(0).text == "設定",
-            $"畫面位置 ({v.x:0.00}, {v.y:0.00})，距離 {v.z:0.00}，字「{menu.Label(0).text}」");
+        // 頭盔視野比 Mac 視窗寬，所以量角度：x = 往右幾度、y = 往上幾度、z = 離眼睛幾公尺
+        Vector3 Aim(int i)
+        {
+            var eye = Camera.main.transform;
+            Vector3 d = menu.Button(i).position - eye.position;
+            Vector3 flat = Vector3.ProjectOnPlane(d, Vector3.up);
+            return new Vector3(Vector3.SignedAngle(Vector3.ProjectOnPlane(eye.forward, Vector3.up), flat, Vector3.up),
+                Mathf.Atan2(d.y, flat.magnitude) * Mathf.Rad2Deg, d.magnitude / eye.lossyScale.x);
+        }
+        Vector3 v = Aim(0);
+        Check("右下角設定：按鈕在右下方、不在正前方，手搆得到，寫「設定」", v.x > 35f && v.x < 50f && v.y < -25f && v.y > -40f && v.z < 0.6f && menu.Label(0).text == "設定",
+            $"往右 {v.x:0} 度、往下 {-v.y:0} 度，距離 {v.z:0.00} 公尺，字「{menu.Label(0).text}」");
 
         // 轉頭 40 度、低頭 20 度，設定要留在原地（面板掛在頭盔架上，主選單運鏡會帶著架子一起走，所以量相對頭盔架的位置）
         var cam = Camera.main.transform;
@@ -416,6 +425,9 @@ public class QuestFlowTest : MonoBehaviour
         int Tap(int i) { menu.Poke(2, Front(i, -0.02f)); return menu.Poke(2, Front(i, 0.005f)); }
         int hit = Tap(QuestSceneMenu.ToggleIndex);
         yield return null;
+        float nearest = 180f, farthest = 0f;
+        for (int i = 0; i < menu.Count; i++) { Vector3 a = Aim(i); nearest = Mathf.Min(nearest, a.x); farthest = Mathf.Max(farthest, a.z); }
+        Check("右下角設定：展開後也不擋正前方，最遠的按鈕搆得到", nearest > 35f && farthest < 0.65f, $"最靠中間的按鈕往右 {nearest:0} 度，最遠 {farthest:0.00} 公尺");
         int scenes = menu.Count - QuestSceneMenu.FirstScene;
         Check("右下角設定：戳「設定」展開", hit == 0 && menu.Open && scenes == 5 && menu.Label(0).text == "收起", $"按到 {hit}，展開 {menu.Open}，場景 {scenes} 個");
         bool fit = true;
