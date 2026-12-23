@@ -2,8 +2,10 @@ using UnityEngine;
 using UnityEngine.Events;
 
 /// <summary>
-/// 用張開的手掌擦掉寫錯的字。擦除遮罩保存在這裡，不受霧氣與觸手攻擊影響；
+/// 用張開的手掌擦掉舊名字。擦除遮罩保存在這裡，不受霧氣與觸手攻擊影響；
 /// 進度只計算有筆墨的地方，擦到空白處不會增加進度。
+/// 舊名字底下可以放一層「留下的字」（例如 Tutankhaten 底下的 Tutankha）：擦過的地方會露出它，
+/// 兩者重疊的筆墨不必擦，進度只算舊名字多出來的部分。
 /// </summary>
 [DefaultExecutionOrder(15)] // 等 ShadowAttackController 更新完手是否被抓住
 public class NameEraseController : MonoBehaviour
@@ -19,6 +21,10 @@ public class NameEraseController : MonoBehaviour
     private Renderer wrongCharacter;
     [SerializeField, Tooltip("這個字的圖片，用來計算筆墨位置；匯入設定需勾選 Read/Write")]
     private Texture2D characterTexture;
+    [SerializeField, Tooltip("可不指定。擦過的地方露出的字，跟舊名字疊在同一個位置、同樣大小；材質用 ShadowDust/Erasable Text 並勾選 Reveal")]
+    private Renderer revealedName;
+    [SerializeField, Tooltip("露出的字的圖片；跟舊名字重疊的筆墨不必擦。匯入設定需勾選 Read/Write")]
+    private Texture2D revealedTexture;
 
     [Header("Erase")]
     [SerializeField, Tooltip("進入場景就可以擦除，方便單獨測試；接上關卡流程後關閉")]
@@ -67,7 +73,8 @@ public class NameEraseController : MonoBehaviour
 
     private void Start()
     {
-        if (hands == null || wrongCharacter == null || characterTexture == null || !characterTexture.isReadable)
+        if (hands == null || wrongCharacter == null || characterTexture == null || !characterTexture.isReadable
+            || (revealedTexture != null && !revealedTexture.isReadable))
         {
             Debug.LogError("NameEraseController 沒有指定手勢、文字或圖片，或圖片沒有勾選 Read/Write。", this);
             enabled = false;
@@ -99,7 +106,11 @@ public class NameEraseController : MonoBehaviour
         {
             for (int x = 0; x < GridSize; x++)
             {
-                float alpha = characterTexture.GetPixelBilinear((x + 0.5f) / GridSize, (y + 0.5f) / GridSize).a;
+                float u = (x + 0.5f) / GridSize;
+                float v = (y + 0.5f) / GridSize;
+                float alpha = characterTexture.GetPixelBilinear(u, v).a;
+                if (revealedTexture != null)
+                    alpha = Mathf.Max(0f, alpha - revealedTexture.GetPixelBilinear(u, v).a);
                 ink[y * GridSize + x] = alpha;
                 totalInk += alpha;
             }
@@ -225,10 +236,17 @@ public class NameEraseController : MonoBehaviour
 
     private void ApplyProperties()
     {
-        wrongCharacter.GetPropertyBlock(properties);
+        ApplyProperties(wrongCharacter);
+        if (revealedName != null)
+            ApplyProperties(revealedName); // 同一張遮罩，材質的 Reveal 讓它只在擦過的地方顯示
+    }
+
+    private void ApplyProperties(Renderer target)
+    {
+        target.GetPropertyBlock(properties);
         properties.SetTexture(MaskId, maskTexture);
         properties.SetFloat(VisibilityId, visibility);
-        wrongCharacter.SetPropertyBlock(properties);
+        target.SetPropertyBlock(properties);
     }
 
     private void OnDrawGizmosSelected()

@@ -6,10 +6,13 @@ using UnityEngine.Events;
 /// 用食指依照筆畫引導寫字。玩家從起點開始，依序經過每個 StrokeCheckpoint 就完成一畫；
 /// 墨跡沿著筆畫路徑顯示，所以手稍微抖動也不會變形。
 /// 抬筆或被觸手抓住時，只重來目前這一畫，已完成的筆畫會保留。
+/// 全部寫完後，可以讓刻好的完整名字淡入，手寫的墨跡同時沉進去消失。
 /// </summary>
 [DefaultExecutionOrder(15)] // 等 ShadowAttackController 更新完手是否被抓住
 public class StrokeWritingController : MonoBehaviour
 {
+    private static readonly int VisibilityId = Shader.PropertyToID("_Visibility");
+
     [Header("References")]
     [SerializeField] private HandGestureDetector hands;
     [SerializeField, Tooltip("依筆順排列；每個物件底下放這一畫的 StrokeCheckpoint")]
@@ -30,6 +33,10 @@ public class StrokeWritingController : MonoBehaviour
     private Transform directionMarker;
     [SerializeField, Min(0.1f), Tooltip("示範點每秒移動多遠")]
     private float directionSpeed = 2f;
+    [SerializeField, Tooltip("可不指定。寫完後淡入的完整名字；材質用 ShadowDust/Erasable Text，Visibility 設 0")]
+    private Renderer completedName;
+    [SerializeField, Min(0.01f), Tooltip("完整名字淡入、墨跡消失要幾秒")]
+    private float revealDuration = 1.2f;
 
     [Header("Events")]
     [SerializeField, Tooltip("每完成一畫時觸發")]
@@ -38,6 +45,10 @@ public class StrokeWritingController : MonoBehaviour
     private UnityEvent onCompleted = new UnityEvent();
 
     private readonly List<StrokeCheckpoint> checkpoints = new List<StrokeCheckpoint>();
+    private readonly List<LineRenderer> inks = new List<LineRenderer>();
+    private MaterialPropertyBlock properties;
+    private float inkWidth;
+    private float reveal; // 完整名字淡入的進度，0～1
     private HandGestureDetector.Hand writer; // 正在書寫的手；null 表示還沒下筆
     private LineRenderer ink;
     private Vector3 startMarkerScale;
@@ -74,8 +85,15 @@ public class StrokeWritingController : MonoBehaviour
         // LineRenderer 的粗細不受物件縮放影響，這裡補上，讓整組文字可以一起縮放
         guideLine.widthMultiplier *= Mathf.Abs(guideLine.transform.lossyScale.x);
         inkTemplate.widthMultiplier *= Mathf.Abs(inkTemplate.transform.lossyScale.x);
+        inkWidth = inkTemplate.widthMultiplier;
         ShowHints(false);
         guideLine.enabled = false;
+
+        if (completedName != null)
+        {
+            properties = new MaterialPropertyBlock();
+            SetReveal(0f);
+        }
     }
 
     private bool HasValidStrokes()
@@ -105,6 +123,9 @@ public class StrokeWritingController : MonoBehaviour
 
     private void Step(float deltaTime)
     {
+        if (IsComplete && reveal < 1f)
+            SetReveal(Mathf.MoveTowards(reveal, 1f, deltaTime / revealDuration));
+
         if (!IsWriting)
             return;
 
@@ -230,6 +251,22 @@ public class StrokeWritingController : MonoBehaviour
         ink.name = "Ink_" + (CompletedStrokes + 1);
         ink.positionCount = 0;
         ink.gameObject.SetActive(true);
+        inks.Add(ink);
+    }
+
+    /// <summary>完整名字淡入，墨跡同時變細消失；沒有指定完整名字時保留墨跡。</summary>
+    private void SetReveal(float value)
+    {
+        reveal = value;
+        if (completedName == null)
+            return;
+
+        completedName.GetPropertyBlock(properties);
+        properties.SetFloat(VisibilityId, reveal);
+        completedName.SetPropertyBlock(properties);
+
+        foreach (LineRenderer line in inks)
+            line.widthMultiplier = inkWidth * (1f - reveal);
     }
 
     private void DrawInk()
