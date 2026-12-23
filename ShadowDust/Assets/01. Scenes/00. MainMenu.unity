@@ -2397,7 +2397,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MainMenuController
   opening: {fileID: 1139484505}
   title: SHADOW DUST
+  titleImage: {fileID: 2800000, guid: cc8b0be773add9846a175961b30430b2, type: 3}
+  titleImageHeight: 0.2
   startLabel: "\u958B\u59CB\u904A\u6232"
+  startImage: {fileID: 2800000, guid: 1bc61143d23e43b58631e8f7ffe19879, type: 3}
+  startImageHeight: 0.075
   skipKey: 27
   skipHint: "\u6309 Esc \u8DF3\u904E"
   skipFadeSeconds: 0.4
@@ -2692,6 +2696,8 @@ MonoBehaviour:
   - Level003
   mainMenuScene: 00. MainMenu
   endingScene: Ending
+  story: {fileID: 4900000, guid: 1e0087e75de9475d821cb8ea7e492a80, type: 3}
+  storyFont: {fileID: 12800000, guid: b86ab4785f9edb0498a82e735262bfe2, type: 3}
   currentLevelIndex: 0
 --- !u!1 &1569583074
 GameObject:

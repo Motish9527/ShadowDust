@@ -15,8 +15,23 @@ public class MainMenuController : MonoBehaviour
     [SerializeField, Tooltip("標題；留空則不顯示")]
     private string title = "SHADOW DUST";
 
+    [SerializeField, Tooltip("標題圖片（去背的 PNG）；有指定就畫圖片，不畫上面的標題文字")]
+    private Texture2D titleImage;
+
+    [SerializeField, Range(0.05f, 0.5f), Tooltip("標題圖片的高度，佔畫面高度的比例")]
+    private float titleImageHeight = 0.2f;
+
     [SerializeField]
     private string startLabel = "開始遊戲";
+
+    [SerializeField, Tooltip("開始按鈕的圖片（去背的 PNG）；有指定就畫圖片，不畫上面的按鈕框與文字")]
+    private Texture2D startImage;
+
+    [SerializeField, Range(0.03f, 0.2f), Tooltip("開始按鈕圖片的高度，佔畫面高度的比例")]
+    private float startImageHeight = 0.075f;
+
+    [SerializeField, Tooltip("開始按鈕下方「跳過教學關」勾選框的文字；留空則不顯示勾選框")]
+    private string skipTutorialsLabel = "SKIP TUTORIALS";
 
     [Header("Skip")]
     [SerializeField, Tooltip("跳過開場的按鍵")]
@@ -43,6 +58,7 @@ public class MainMenuController : MonoBehaviour
     private float alpha;
     private bool isStarting;
     private GUIStyle hintStyle;
+    private GUIStyle toggleStyle;
     private float hintAlpha;
     private float blackout;
     private bool isOpeningPlaying;
@@ -158,6 +174,10 @@ public class MainMenuController : MonoBehaviour
 
     private void OnGUI()
     {
+        // 開場後的劇情黑幕蓋滿畫面時，這裡的黑幕和「按 Esc 跳過」讓開，不然會蓋住劇情文字
+        if (StoryInterlude.IsCovering)
+            return;
+
         BuildStyles();
 
         if (isOpeningPlaying)
@@ -189,27 +209,112 @@ public class MainMenuController : MonoBehaviour
         float height = Screen.height;
         Fill(new Rect(0f, 0f, width, height), new Color(0f, 0f, 0f, backgroundDim * alpha));
 
-        if (!string.IsNullOrEmpty(title))
+        Rect titleArea = new Rect(0f, height * 0.24f, width, height * 0.18f);
+        if (titleImage != null)
+        {
+            DrawTitleImage(titleArea.center, width, height);
+        }
+        else if (!string.IsNullOrEmpty(title))
         {
             titleStyle.fontSize = Mathf.RoundToInt(height * 0.11f);
-            Label(new Rect(0f, height * 0.24f, width, height * 0.18f), title, titleStyle, textColor, alpha);
+            Label(titleArea, title, titleStyle, textColor, alpha);
         }
 
-        float buttonWidth = height * 0.36f;
-        float buttonHeight = height * 0.095f;
+        float buttonHeight = startImage != null ? height * startImageHeight : height * 0.095f;
+        float buttonWidth = startImage != null
+            ? buttonHeight * startImage.width / Mathf.Max(1, startImage.height)
+            : height * 0.36f;
         Rect button = new Rect((width - buttonWidth) * 0.5f, height * 0.6f, buttonWidth, buttonHeight);
         bool hover = !isStarting && button.Contains(Event.current.mousePosition);
-        float border = Mathf.Max(1f, height * 0.003f);
 
-        Fill(button, new Color(textColor.r, textColor.g, textColor.b, (hover ? 1f : 0.65f) * alpha));
-        Fill(new Rect(button.x + border, button.y + border, button.width - border * 2f, button.height - border * 2f),
-            hover ? new Color(0.32f, 0.2f, 0.08f, alpha) : new Color(0.1f, 0.07f, 0.04f, alpha));
+        if (startImage != null)
+        {
+            DrawStartImage(button, hover);
+        }
+        else
+        {
+            float border = Mathf.Max(1f, height * 0.003f);
+            Fill(button, new Color(textColor.r, textColor.g, textColor.b, (hover ? 1f : 0.65f) * alpha));
+            Fill(new Rect(button.x + border, button.y + border, button.width - border * 2f, button.height - border * 2f),
+                hover ? new Color(0.32f, 0.2f, 0.08f, alpha) : new Color(0.1f, 0.07f, 0.04f, alpha));
 
-        buttonStyle.fontSize = Mathf.RoundToInt(height * 0.045f);
-        Label(button, startLabel, buttonStyle, hover ? Color.white : textColor, alpha);
+            buttonStyle.fontSize = Mathf.RoundToInt(height * 0.045f);
+            Label(button, startLabel, buttonStyle, hover ? Color.white : textColor, alpha);
+        }
 
         if (!isStarting && GUI.Button(button, GUIContent.none, GUIStyle.none))
             StartGame();
+
+        if (!string.IsNullOrEmpty(skipTutorialsLabel))
+            DrawSkipTutorialsToggle(width, height, button.yMax);
+    }
+
+    /// <summary>開始按鈕下方的勾選框：勾起來後，這次遊戲會跳過所有教學關。點方框或文字都可以切換。</summary>
+    private void DrawSkipTutorialsToggle(float width, float height, float top)
+    {
+        toggleStyle.fontSize = Mathf.RoundToInt(height * 0.026f);
+        float box = height * 0.024f;
+        float gap = box * 0.6f;
+        float labelWidth = toggleStyle.CalcSize(new GUIContent(skipTutorialsLabel)).x;
+        float rowHeight = height * 0.045f;
+        float rowWidth = box + gap + labelWidth;
+        Rect row = new Rect((width - rowWidth) * 0.5f, top + height * 0.035f, rowWidth, rowHeight);
+
+        bool hover = !isStarting && row.Contains(Event.current.mousePosition);
+        bool on = LevelManager.SkipTutorials;
+        float opacity = alpha * (hover ? 1f : 0.75f);
+        float border = Mathf.Max(1f, height * 0.0025f);
+
+        Rect boxArea = new Rect(row.x, row.center.y - box * 0.5f, box, box);
+        Fill(boxArea, new Color(textColor.r, textColor.g, textColor.b, opacity));
+        Fill(new Rect(boxArea.x + border, boxArea.y + border, box - border * 2f, box - border * 2f),
+            new Color(0.1f, 0.07f, 0.04f, alpha));
+        if (on)
+        {
+            float inset = box * 0.25f;
+            Fill(new Rect(boxArea.x + inset, boxArea.y + inset, box - inset * 2f, box - inset * 2f),
+                new Color(textColor.r, textColor.g, textColor.b, opacity));
+        }
+
+        Rect labelArea = new Rect(boxArea.xMax + gap, row.y, labelWidth + 2f, rowHeight);
+        Label(labelArea, skipTutorialsLabel, toggleStyle, hover ? Color.white : textColor, opacity);
+
+        if (!isStarting && GUI.Button(row, GUIContent.none, GUIStyle.none))
+            LevelManager.SkipTutorials = !on;
+    }
+
+    /// <summary>畫開始按鈕的圖片：平常稍暗，滑鼠移上去時變亮並放大一點。</summary>
+    private void DrawStartImage(Rect button, bool hover)
+    {
+        float scale = hover ? 1.06f : 1f;
+        float brightness = hover ? 1f : 0.78f;
+        Rect area = new Rect(
+            button.center.x - button.width * scale * 0.5f, button.center.y - button.height * scale * 0.5f,
+            button.width * scale, button.height * scale);
+
+        Color previous = GUI.color;
+        GUI.color = new Color(brightness, brightness, brightness, alpha);
+        GUI.DrawTexture(area, startImage, ScaleMode.ScaleToFit, true);
+        GUI.color = previous;
+    }
+
+    /// <summary>以 center 為中心畫標題圖片，保持比例，太寬時縮到畫面寬度的九成。</summary>
+    private void DrawTitleImage(Vector2 center, float screenWidth, float screenHeight)
+    {
+        float imageHeight = screenHeight * titleImageHeight;
+        float imageWidth = imageHeight * titleImage.width / Mathf.Max(1, titleImage.height);
+        float maxWidth = screenWidth * 0.9f;
+        if (imageWidth > maxWidth)
+        {
+            imageHeight *= maxWidth / imageWidth;
+            imageWidth = maxWidth;
+        }
+
+        Color previous = GUI.color;
+        GUI.color = new Color(1f, 1f, 1f, alpha);
+        GUI.DrawTexture(new Rect(center.x - imageWidth * 0.5f, center.y - imageHeight * 0.5f, imageWidth, imageHeight),
+            titleImage, ScaleMode.ScaleToFit, true);
+        GUI.color = previous;
     }
 
     private void BuildStyles()
@@ -227,6 +332,7 @@ public class MainMenuController : MonoBehaviour
         titleStyle.hover.textColor = Color.white;
         buttonStyle = new GUIStyle(titleStyle);
         hintStyle = new GUIStyle(titleStyle) { alignment = TextAnchor.MiddleRight, fontStyle = FontStyle.Normal };
+        toggleStyle = new GUIStyle(titleStyle) { alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Normal };
     }
 
     /// <summary>畫一行帶陰影的文字。</summary>
