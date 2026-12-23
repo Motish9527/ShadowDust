@@ -13,9 +13,12 @@
 //   b 束縛開始：伺服在背景慢慢收緊（WIND_MS，5 秒收到全緊後停住拉著），開始偵測掙脫（試煉三）
 //     甩手累積到 SHAKE_NEEDED 次就掙脫，但至少收緊 BIND_MIN（5 秒）才放開；甩手不會讓繩子變鬆
 //     束縛期間氣泵一直打氣，直到放開（掙脫、逾時、x）或這位玩家的充氣總量用完（K 校準值；沒校準時 10 秒）
-//     放開後 AIR_COOLDOWN_MS（5 秒）內再被抓住只拉繩、不打氣
+//     掙脫（ESCAPE）後 AIR_COOLDOWN_MS（5 秒）內不打氣（逾時、x 不算）
+//   a 第三關持續充氣：Unity 在 Level003 每 0.5 秒送一次，收到就一直打氣（不算額度），只有掙脫後停 5 秒；
+//     AIR_HOLD_GAP_MS（1.5 秒）沒收到就停。o、e、f、z 會停掉，Unity 停送一陣子再開始送（例如重新進 Level003）才恢復
 //   p 打氣一次（PUMP_MS 那麼久，每位玩家累積最多 35 秒）
 //   o 立刻停止打氣
+//   n 換關充氣：打 TRANSIT_PUMP_MS（10 秒）。額度跟束縛分開算，每位玩家累積最多 TRANSIT_TOTAL_MAX（30 秒＝三關各一次），z 歸零
 //   q 整套測試：氣泵連續打 35 秒，同時伺服連續收線轉 5 秒、再放線轉 5 秒，做兩輪（中途輸入 e、o 立刻中止並把線放回來；s 只停在原地）
 //   x 結束束縛：伺服放鬆，氣泵停止（氣囊不放氣）
 //   z 換下一位玩家：打開洩氣閥，等氣壓真的降下來才把充氣總量歸零（完成時回報 EVENT:AIREMPTY）
@@ -71,6 +74,9 @@ const float PRESS_EMPTY = 0.5;          // 低於這個算放完了
 const unsigned long LEAK_MS = 20000;    // 累積打了這麼久壓力還沒到 PRESS_EMPTY，就當作漏氣或管子掉了
 const bool VENT_ON_RELEASE = false;     // true＝掙脫、逾時、x 時也放氣
 const unsigned long AIR_COOLDOWN_MS = 5000;   // 束縛結束（掙脫、逾時、x）後這麼久不充氣
+const unsigned long TRANSIT_PUMP_MS = 10000;  // 換關充氣（n）每次打幾毫秒
+const unsigned long TRANSIT_TOTAL_MAX = 30000; // 換關充氣另外算的額度：每位玩家累積最多這麼久（三關各 10 秒），z 歸零
+const unsigned long AIR_HOLD_GAP_MS = 1500;   // 第三關持續充氣：這麼久沒收到 a 就停（離開第三關、Unity 當掉、USB 拔掉）
 
 // ---------- 依實際手感調整 ----------
 // ---- 360 度連續旋轉伺服：只能控制「往哪轉、轉多快」，用「轉幾毫秒」來估算捲了多少線 ----
@@ -91,13 +97,16 @@ const unsigned long SHAKE_GAP_MS = 70;  // 甩手兩次計數至少隔這麼久�
 Servo servoL, servoR;
 bool binding = false;
 unsigned long bindStart = 0, lastReport = 0;
-unsigned long airTotal = 0;             // 這位玩家累積充氣了多久
+unsigned long airTotal = 0;             // 這位玩家累積充氣了多久（換關充氣不算在這裡）
+unsigned long transitTotal = 0;         // 這位玩家換關充氣（n）累積了多久
+byte pumpKind = 0;                      // 這次打氣是：0 一般（束縛、p、校準）1 換關（n）2 第三關持續充氣（a）
 int shakeCount = 0;
 unsigned long lastShake = 0;
 float lastSL = 0, lastSR = 0;            // 最近一次讀到的甩手量，回報用
 
 void airUpdate();
 void windUpdate();
+void holdUpdate();
 void report();
 void waitMs(unsigned long ms) {          // 等待時也要餵看門狗、看氣壓、照樣回報（收線 5 秒期間 Unity 才不會以為斷線）
   unsigned long t = millis();
@@ -164,7 +173,11 @@ unsigned long calTotal = 0;              // 這次校準累積打了多久，z �
 unsigned long playerAirMs = 0;           // K：這位玩家校準好的充氣時間，0＝沒校準
 void pumpStop() {
   unsigned long ran = pumping ? millis() - pumpStart : 0;
-  if (pumping) airTotal += ran;          // 只算實際打了多久（校準打的也算，沒放氣就不會再打）
+  if (pumping) {                         // 只算實際打了多久（校準打的也算，沒放氣就不會再打）
+    if (pumpKind == 1) transitTotal += ran;
+    else if (pumpKind == 0) airTotal += ran;   // 第三關持續充氣不算額度
+  }
+  pumpKind = 0;
   digitalWrite(PUMP, LOW);
   pumping = false;
   if (calibrating) {                     // 不管是放開、逾時、o 還是 e 停的，都回報累積多久
@@ -191,12 +204,13 @@ void airFail(const char *why) {          // 停泵、放氣、鎖住，直到輸
 void startDrain() {                      // z：放氣，等壓力降下來才歸零
   pumpStop(); ventOpen();
   calTotal = 0;                          // 氣放掉了，校準從頭算
-  if (!AIR_READY) { airTotal = 0; return; }
+  if (!AIR_READY) { airTotal = 0; transitTotal = 0; return; }
   draining = true; emptyStart = millis();
 }
 void airUpdate() {                       // 每 10 毫秒看一次氣壓；伺服在動、整套測試中也會執行
   if (pumping && millis() - pumpStart >= pumpLen) pumpStop();   // 時間上限永遠有效，沒有感測器也一樣
   if (calibrating && millis() - calLast > CAL_KEEPALIVE_MS) pumpStop();   // 校準時放開了（或 Unity 斷線）
+  holdUpdate();                          // 第三關持續充氣：補打、或沒收到 a 就停
   if (!AIR_READY || millis() - lastAir < 10) return;
   lastAir = millis();
 
@@ -223,7 +237,7 @@ void airUpdate() {                       // 每 10 毫秒看一次氣壓；伺�
 
   if (kpa >= PRESS_EMPTY) emptyStart = millis();
   if (draining && millis() - emptyStart >= 1000) {   // 連續 1 秒沒壓力才算放完
-    draining = false; airFault = false; airTotal = 0;
+    draining = false; airFault = false; airTotal = 0; transitTotal = 0;
     Serial.println("EVENT:AIREMPTY");
   }
 }
@@ -275,6 +289,42 @@ void pumpBind(bool announce) {           // 束縛中每圈呼叫；announce：�
   pumping = true; pumpStart = millis(); pumpLen = total - airTotal;   // 一直打，用完總量自動停；放開時 endBind 停
 }
 
+// ---- 換關充氣（n）：進正式關卡時打一次，額度另外算 ----
+void pumpTransit() {
+  if (pumping) return;
+  if ((!AIR_READY && !AIR_TIMED) || airFault) { Serial.println("EVENT:AIRLOCK"); return; }
+  if (AIR_READY && (!zeroed || draining)) { Serial.println("EVENT:AIRWAIT"); return; }
+  if (AIR_READY && kpa >= PRESS_TARGET) { Serial.println("EVENT:AIROK"); return; }
+  if (transitTotal >= TRANSIT_TOTAL_MAX) { Serial.println("EVENT:AIRFULL"); return; }
+  unsigned long left = TRANSIT_TOTAL_MAX - transitTotal;
+  ventClose();
+  digitalWrite(PUMP, HIGH);
+  pumping = true; pumpKind = 1; pumpStart = millis(); pumpLen = min(TRANSIT_PUMP_MS, left);
+}
+
+// ---- 第三關持續充氣（a）：Unity 在 Level003 每 0.5 秒送一次 a，AIR_HOLD_GAP_MS 沒收到就停 ----
+bool holdOn = false;                     // 正在收到 a
+bool holdOff = false;                    // 這一段有人按了 o、e、f、z：不再自動打，等 Unity 停送一陣子再送才恢復
+unsigned long holdLast = 0;
+void holdKeepalive() {
+  if (!holdOn) holdOff = false;          // 新的一段（例如重新進 Level003）
+  holdOn = true; holdLast = millis();
+}
+void holdUpdate() {
+  if (!holdOn) return;
+  if (millis() - holdLast > AIR_HOLD_GAP_MS) {   // Unity 停送了
+    holdOn = false;
+    if (pumping && pumpKind == 2) pumpStop();
+    return;
+  }
+  if (pumping || holdOff || airFault || calibrating || airCooling()) return;   // 掙脫後 5 秒不打
+  if (!AIR_READY && !AIR_TIMED) return;
+  if (AIR_READY && (!zeroed || draining || kpa >= PRESS_TARGET - 0.3)) return;   // 有感測器：到目標壓力就停，掉下來再補
+  ventClose();
+  digitalWrite(PUMP, HIGH);
+  pumping = true; pumpKind = 2; pumpStart = millis(); pumpLen = 0xFFFFFFFFUL;   // 不限時間，沒收到 a 或 o、e 才停
+}
+
 void startBind() {
   if (binding) return;
   binding = true;
@@ -288,9 +338,10 @@ void startBind() {
     spin(1);
   }
 }
-void endBind() {                         // 掙脫、逾時、x 都會停止打氣，接著 AIR_COOLDOWN_MS 內不再打
-  if (binding) { bindEnded = true; bindEndAt = millis(); }
-  pumpStop(); if (VENT_ON_RELEASE) ventOpen(); binding = false; shakeCount = 0; pull(0);
+void endBind(bool escaped) {             // 掙脫、逾時、x 都會停止束縛的打氣；只有掙脫後 AIR_COOLDOWN_MS 內不打任何氣
+  if (binding && escaped) { bindEnded = true; bindEndAt = millis(); }
+  if (pumpKind == 0 || (binding && escaped)) pumpStop();   // x、逾時不打斷換關充氣和第三關持續充氣（e、o 照樣全停）
+  if (VENT_ON_RELEASE) ventOpen(); binding = false; shakeCount = 0; pull(0);
 }
 
 // ================= 感測器 =================
@@ -356,7 +407,7 @@ bool demoWait(unsigned long ms) {        // 等待時照樣停氣泵、聽緊急
   return true;
 }
 void demo() {
-  endBind();                             // 先回到全鬆再開始，淨收線量才算得準
+  endBind(false);                        // 先回到全鬆再開始，淨收線量才算得準
   demoNet = 0;
   if (airTotal > 0) Serial.println("DEMO:WARNING 這位玩家已經打過氣，35 秒會被扣掉已打的時間，要打滿請先放氣再輸入 z");
   unsigned long keep = PUMP_MS;
@@ -400,6 +451,8 @@ void printSettings() {                  // 把目前的數字印出來，調好�
   Serial.print(" PRESS_MAX=");   Serial.print(PRESS_MAX, 1);
   Serial.print(" AIR_CAL=");     Serial.print(playerAirMs);   // K 設的這位玩家充氣時間（遊戲靠這個確認有沒有設好）
   Serial.print(" CAL_USED=");    Serial.print(calTotal);
+  Serial.print(" TRANSIT_USED="); Serial.print(transitTotal);
+  Serial.print(" HOLD=");        Serial.print(holdOn && !holdOff ? 1 : 0);
   Serial.print(" ZEROED=");      Serial.print(zeroed ? 1 : 0);
   Serial.print(" FAULT=");       Serial.println(airFault ? 1 : 0);
 }
@@ -417,10 +470,10 @@ void handleSerial() {
       case 'r': pull(0); break;
       case 'b': startBind(); break;
       case 'p': pumpOnce(); break;
-      case 'x': endBind(); break;
-      case 'z': startDrain(); break;
-      case 'f': pumpStop(); ventOpen(); bindAirOff = binding; break;    // 立刻放氣（束縛中也不再自動打）
-      case 'e': pumpStop(); ventOpen(); endBind(); break;
+      case 'x': endBind(false); break;
+      case 'z': startDrain(); holdOff = true; break;
+      case 'f': pumpStop(); ventOpen(); bindAirOff = binding; holdOff = true; break;    // 立刻放氣（束縛中也不再自動打）
+      case 'e': pumpStop(); ventOpen(); endBind(false); holdOff = true; break;
       case 's': windStop(); stopServos(); level = 0; break;   // 立刻停轉，並把目前位置當成「全鬆」
       // ---- 調整模式：大寫字母＋數字，不用重新上傳就能改（重開機會恢復程式裡的數字）----
       case 'A': L_STOP = Serial.parseInt(); stopServos(); printSettings(); break;   // A91 左停止值
@@ -430,7 +483,9 @@ void handleSerial() {
       case 'P': n = Serial.parseInt(); PUMP_MS = constrain(n, 0L, (long)PUMP_MS_MAX); printSettings(); break; // P10000 每次充氣（毫秒）
       case 'T': n = Serial.parseInt(); BIND_MAX = max(10L, n) * 1000UL; printSettings(); break;            // T10 伺服拉住幾秒（最少 10）
       case 'H': n = Serial.parseInt(); PRESS_TARGET = constrain(n / 10.0, PRESS_EMPTY + 0.5, PRESS_MAX - 1); printSettings(); break; // H30 = 3.0 kPa
-      case 'o': pumpStop(); bindAirOff = binding; break;   // 立刻停止打氣（束縛中也不再自動打）
+      case 'n': pumpTransit(); break;                 // 換關充氣
+      case 'a': holdKeepalive(); break;               // 第三關持續充氣（Unity 每 0.5 秒送一次）
+      case 'o': pumpStop(); bindAirOff = binding; holdOff = true; break;   // 立刻停止打氣（束縛中也不再自動打）
       case 'c': calibrateHold(); break;                                                           // 校準打氣（按住期間一直送）
       case 'K': n = Serial.parseInt(); playerAirMs = max(0L, n); printSettings(); break;          // K4200 這位玩家充氣 4.2 秒
       case 'q': demo(); break;                                                                    // 整套測試：打氣 35 秒＋拉放兩輪                                                                  // 立刻停止打氣
@@ -478,8 +533,8 @@ void loop() {
       lastShake = millis();
     }
     // 先回報事件再放線：放線要好幾秒，Unity 才不會晚那麼久才讓觸手放開
-    if (shakeCount >= SHAKE_NEEDED && millis() - bindStart >= BIND_MIN) { Serial.println("EVENT:ESCAPE"); endBind(); }
-    else if (millis() - bindStart > BIND_MAX) { Serial.println("EVENT:TIMEOUT"); endBind(); }
+    if (shakeCount >= SHAKE_NEEDED && millis() - bindStart >= BIND_MIN) { Serial.println("EVENT:ESCAPE"); endBind(true); }
+    else if (millis() - bindStart > BIND_MAX) { Serial.println("EVENT:TIMEOUT"); endBind(false); }
   }
 
   report();

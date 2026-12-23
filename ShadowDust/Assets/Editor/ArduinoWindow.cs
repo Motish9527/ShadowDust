@@ -374,13 +374,13 @@ namespace ShadowDust.EditorTools
                 bool now = EditorGUILayout.ToggleLeft("氣囊是空的、放在桌上，沒有綁在人身上（勾了才能按下面這排）", ok);
                 if (now != ok) SessionState.SetBool(AirKey, now);
                 using (new EditorGUI.DisabledScope(!now))
-                    Buttons(("只打氣", "p"), ("束縛：拉繩＋打氣", "b"), ("整套測試", "q"));
+                    Buttons(("只打氣", "p"), ("換關充氣", "n"), ("束縛：拉繩＋打氣", "b"), ("整套測試", "q"));
                 Buttons(("停氣泵", "o"), ("束縛結束", "x"), ("換下一位", "z"), ("讀設定", "?"));
                 EditorGUILayout.BeginHorizontal();
                 custom = EditorGUILayout.TextField("自己打指令", custom);
                 if (GUILayout.Button("送出", GUILayout.Width(60)) && custom.Trim().Length > 0)
                 {
-                    if (!now && custom.IndexOfAny(new[] { 'p', 'b', 'q' }) >= 0) Log("p、b、q 會打氣，先勾「氣囊是空的」再送");
+                    if (!now && custom.IndexOfAny(new[] { 'p', 'n', 'a', 'b', 'q' }) >= 0) Log("p、n、a、b、q 會打氣，先勾「氣囊是空的」再送");
                     else Send(custom.Trim());
                 }
                 EditorGUILayout.EndHorizontal();

@@ -25,6 +25,10 @@ public class CorruptionController : MonoBehaviour
     [SerializeField, Min(0.01f), Tooltip("結局時消散要幾秒")]
     private float recedeDuration = 1.5f;
 
+    [Header("Look")]
+    [SerializeField, Tooltip("顯示從壁畫往下流的黑液線和壁畫下緣的滲出；關掉時只剩地板黑影，時間流程不變")]
+    private bool showDrips = false;
+
     [Header("Shape")]
     [SerializeField, Tooltip("地板表面的高度")]
     private float floorY = -4.5f;
@@ -117,7 +121,7 @@ public class CorruptionController : MonoBehaviour
         {
             // 比黑液早一點滲出來，先往兩側擴散再變厚
             float soak = Mathf.Clamp01(flow * 2.5f);
-            seep.gameObject.SetActive(phase != Phase.Hidden && soak > 0f);
+            seep.gameObject.SetActive(showDrips && phase != Phase.Hidden && soak > 0f);
             seep.localScale = new Vector3(seepScale.x * Mathf.Sqrt(soak), seepScale.y * soak * amount, seepScale.z);
         }
     }
@@ -131,7 +135,7 @@ public class CorruptionController : MonoBehaviour
         float progress = Mathf.Clamp01(flow * speed);
         progress *= progress; // 一開始慢慢滲出，之後越流越快
 
-        drip.enabled = phase != Phase.Hidden && progress > 0f;
+        drip.enabled = showDrips && phase != Phase.Hidden && progress > 0f;
         if (!drip.enabled)
             return;
 

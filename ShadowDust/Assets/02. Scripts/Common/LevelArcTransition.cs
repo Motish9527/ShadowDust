@@ -132,8 +132,15 @@ public class LevelArcTransition : LevelCutscene
         foreach (GameObject item in set)
         {
             foreach (TorchFlicker torch in item.GetComponentsInChildren<TorchFlicker>(true))
+            {
                 lights.Add(torch.GetComponent<Light>());
-            particles.AddRange(item.GetComponentsInChildren<ParticleSystem>(true));
+                // 只收火把自己的火焰粒子（和燈同一個火把底下）。整組布景裡還有別的粒子，
+                // 例如 Level003 觸手的碎滴，打開它的發射會在原點不停往下滴黑點
+                Transform torchRoot = torch.transform.parent != null ? torch.transform.parent : torch.transform;
+                foreach (ParticleSystem particle in torchRoot.GetComponentsInChildren<ParticleSystem>(true))
+                    if (!particles.Contains(particle))
+                        particles.Add(particle);
+            }
         }
 
         torchLights = lights.ToArray();

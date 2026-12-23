@@ -6,7 +6,7 @@ namespace ShadowDust.ShadowCubes
     /// 兩種手影來源，V 鍵切換：
     ///   3D 手：MediaPipe 關節點驅動綁骨手，聚光燈照出真影子（跟之後接頭盔時一樣的流程）。
     ///   剪影：鏡頭畫面去背的剪影直接當影子，平行光垂直照牆（手形最像本人）。
-    /// 3D 手模式下 H 鍵切換「看得到手」或「只看得到影子」。
+    /// 3D 手模式下預設只看得到影子（手不顯示、只投影），H 鍵可以切回「看得到手」來除錯。
     /// </summary>
     public class ShadowSourceSwitch : MonoBehaviour
     {
@@ -17,7 +17,8 @@ namespace ShadowDust.ShadowCubes
         public ShadowHandProjector projector;
         public Light silhouetteLight;
         public Light spot;
-        public bool handVisible = true;
+        // 不存進場景：每個場景以前都存成「看得到手」，現在一律從只投影開始，不用再按 H
+        [System.NonSerialized] public bool handVisible = false;
 
         public string Label => source == Source.Hand3D
             ? $"3D 手（聚光燈）｜V 切到剪影｜H {(handVisible ? "隱藏手" : "顯示手")}｜W/A/S/D/Q/E 移動燈"

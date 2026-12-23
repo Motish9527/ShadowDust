@@ -17,6 +17,9 @@ public class Level02Controller : MonoBehaviour
     private Transform goal;
     [SerializeField, Min(0.01f), Tooltip("小鳥中心離終點多近才算到達")]
     private float goalRadius = 0.6f;
+    [SerializeField, Tooltip("終點的外觀，到達時換成 goalReachedMaterial（例如壁畫上生命之符周圍亮起來）；可以留空")]
+    private Renderer goalGlow;
+    [SerializeField] private Material goalReachedMaterial;
     [SerializeField] private LevelCompletion completion;
 
     public int ActivatedCount { get; private set; }
@@ -55,6 +58,8 @@ public class Level02Controller : MonoBehaviour
 
     private void ReachGoal()
     {
+        if (goalGlow != null && goalReachedMaterial != null)
+            goalGlow.sharedMaterial = goalReachedMaterial;
         bird.Complete(goal.position);
         completion.Complete();
     }

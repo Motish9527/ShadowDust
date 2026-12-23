@@ -20,6 +20,8 @@ public class ShadowPinchInteractor : MonoBehaviour
     public Light spotLight;
     [Tooltip("右手的游標；左手的游標會在執行時自動複製一個。")]
     public Transform pinchCursor;
+    [Tooltip("看不看得到捏合點的小球。關掉時游標照樣跟著手（抓取判定不變），只是不畫出來，畫面上只剩手影")]
+    public bool showPinchCursor = false;
     public float projectionPlaneZ = -1f;
 
     [Header("Puzzle Interaction")]
@@ -49,6 +51,9 @@ public class ShadowPinchInteractor : MonoBehaviour
         rightHand.cursor = pinchCursor;
         if (pinchCursor != null)
         {
+            // 先關掉外觀再複製，左手的游標也一樣看不到
+            foreach (var r in pinchCursor.GetComponentsInChildren<Renderer>(true))
+                r.enabled = showPinchCursor;
             leftHand.cursor = Instantiate(pinchCursor, pinchCursor.parent);
             leftHand.cursor.name = pinchCursor.name + " (Left)";
             leftHand.cursor.gameObject.SetActive(false);

@@ -69,7 +69,8 @@ public class DualHandShadowInteractor : MonoBehaviour
     private float smoothingSpeedResponse = 0.8f;
 
     [Header("Debug Visualization")]
-    [SerializeField] private bool showCursors = true;
+    // 改過名字：場景裡存的舊值（showCursors = 開）不會再套用，預設不顯示掌心的球，只看得到手影
+    [SerializeField, Tooltip("除錯用：在兩隻手影的掌心位置顯示小球")] private bool showDebugCursors = false;
     [SerializeField] private Transform leftCursor;
     [SerializeField] private Transform rightCursor;
 
@@ -235,7 +236,7 @@ public class DualHandShadowInteractor : MonoBehaviour
         if (cursor == null)
             return;
 
-        cursor.gameObject.SetActive(showCursors && shadow.IsAvailable);
+        cursor.gameObject.SetActive(showDebugCursors && shadow.IsAvailable);
         if (shadow.IsAvailable)
             cursor.position = shadow.Position;
     }

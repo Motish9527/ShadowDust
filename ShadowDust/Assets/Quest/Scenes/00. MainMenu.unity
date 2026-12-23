@@ -2823,6 +2823,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MainMenuController
   opening: {fileID: 1139484505}
   title: SHADOW DUST
+  titleImage: {fileID: 2800000, guid: cc8b0be773add9846a175961b30430b2, type: 3}
+  titleImageHeight: 0.2
   startLabel: "\u958B\u59CB\u904A\u6232"
   skipKey: 27
   skipHint: "\u6309 Esc \u8DF3\u904E"

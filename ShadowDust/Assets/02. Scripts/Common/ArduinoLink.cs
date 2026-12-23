@@ -20,12 +20,21 @@ using UnityEngine.SceneManagement;
 ///
 /// 不需要放進場景：遊戲一開始就自動建立，換場景也不會消失。沒接 Arduino 時，送出的指令直接丟掉，遊戲照常進行。
 /// 回到主選單時自動送 e（全部解除）和 z（換下一位玩家，充氣總量歸零）。
+/// 進正式關卡（TransitAirScenes）時送 n：換關充氣 10 秒，額度跟束縛分開算。
+/// 在 Level003（HoldAirScene）裡每 0.5 秒送一次 a：Arduino 持續充氣，只有掙脫後停 5 秒；停送 1.5 秒 Arduino 就停泵。
 /// </summary>
 public class ArduinoLink : MonoBehaviour
 {
     public const int GamePort = 5071;
     public const int RelayPort = 5072;
     const string MainMenuScene = "00. MainMenu";
+
+    /// <summary>進這些場景時送 n（換關充氣）。</summary>
+    static readonly string[] TransitAirScenes = { "Level001", "Level002", "Level003" };
+
+    /// <summary>在這個場景裡持續送 a（持續充氣）。</summary>
+    const string HoldAirScene = "Level003";
+    const float HoldAirInterval = 0.5f;
 
     static ArduinoLink instance;
 
@@ -180,6 +189,8 @@ public class ArduinoLink : MonoBehaviour
     bool gotSettings;
     float nextAskSettings;
     float nextCalSync;
+    float nextHoldAir;
+    bool holdingAir;
     readonly ArduinoSerial serial = new ArduinoSerial();
     bool greetSerial;
 
@@ -232,6 +243,13 @@ public class ArduinoLink : MonoBehaviour
 
     void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
+        if (Array.IndexOf(TransitAirScenes, scene.name) >= 0)
+        {
+            // 換關充氣：額度跟束縛分開算，Arduino 自己管上限；設定成「不充氣」時不送
+            if (NoAir) Debug.Log($"[ArduinoLink] 不充氣：進 {scene.name} 不送換關充氣 n");
+            else Send('n');
+            return;
+        }
         if (scene.name != MainMenuScene) return;
         Send('e');
         Send('z');
@@ -254,6 +272,8 @@ public class ArduinoLink : MonoBehaviour
 
     void Update()
     {
+        UpdateHoldAir();
+
         while (serial.TryReadEvent(out var note))
         {
             Debug.Log("[ArduinoLink] " + note);
@@ -313,6 +333,21 @@ public class ArduinoLink : MonoBehaviour
                 SendRaw("HELLO", new IPEndPoint(IPAddress.Loopback, RelayPort));
             }
         }
+    }
+
+    /// <summary>在 Level003 裡每 0.5 秒送一次 a，讓 Arduino 持續充氣；離開或設定成不充氣時停送，Arduino 1.5 秒後自己停泵。</summary>
+    void UpdateHoldAir()
+    {
+        bool hold = !NoAir && SceneManager.GetActiveScene().name == HoldAirScene;
+        if (hold != holdingAir)
+        {
+            holdingAir = hold;
+            Debug.Log(hold ? "[ArduinoLink] 第三關：開始持續充氣（每 0.5 秒送 a）" : "[ArduinoLink] 停止持續充氣（不再送 a）");
+            nextHoldAir = 0f;
+        }
+        if (!hold || Time.unscaledTime < nextHoldAir) return;
+        nextHoldAir = Time.unscaledTime + HoldAirInterval;
+        SendText("a", quiet: true);
     }
 
     void ForgetSettings()

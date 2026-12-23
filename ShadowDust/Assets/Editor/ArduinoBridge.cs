@@ -121,7 +121,7 @@ namespace ShadowDust.EditorTools
         {
             if (!serial.IsOpen) { log.Enqueue($"Arduino 沒接上，{source} 的指令 {text} 沒送出"); return; }
             serial.Write(text);
-            if (text != "c") log.Enqueue($"{source} → Arduino：{text}"); // 充氣校準按住時每 0.1 秒送一次 c，不記
+            if (text != "c" && text != "a") log.Enqueue($"{source} → Arduino：{text}"); // 充氣校準每 0.1 秒送的 c、第三關持續充氣每 0.5 秒送的 a，不記
         }
 
         void ReceiveGames()

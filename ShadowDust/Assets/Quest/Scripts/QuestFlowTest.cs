@@ -613,7 +613,7 @@ public class QuestFlowTest : MonoBehaviour
     private IEnumerator PassShown(string level, string shot)
     {
         var message = One<QuestWallMessage>();
-        Check($"{level}：牆上寫 PASS", message != null && message.text.text == "PASS", message == null ? "沒有 QuestWallMessage" : $"「{message.text.text}」");
+        Check($"{level}：過關不顯示 PASS", message != null && message.text.text == "", message == null ? "沒有 QuestWallMessage" : $"「{message.text.text}」");
         yield return Shot(shot);
     }
 

@@ -80,8 +80,8 @@ function Write-Arduino {
     }
     try {
         $serial.Write($Text)
-        # 充氣校準按住時每 0.1 秒送一次 c，不印
-        if ($Text -cne 'c') { Write-Host "[$From → Arduino] $Text" -ForegroundColor Cyan }
+        # 充氣校準每 0.1 秒送的 c、第三關持續充氣每 0.5 秒送的 a，不印
+        if ($Text -cne 'c' -and $Text -cne 'a') { Write-Host "[$From → Arduino] $Text" -ForegroundColor Cyan }
     } catch {
         Write-Host "[中繼] 寫入序列埠失敗：$($_.Exception.Message)" -ForegroundColor Red
     }

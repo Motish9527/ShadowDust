@@ -22,6 +22,8 @@ public class HandGestureMonitor : MonoBehaviour
     [Header("Cursors")]
     [SerializeField] private Transform leftCursor;
     [SerializeField] private Transform rightCursor;
+    [SerializeField, Tooltip("勾選才顯示掌心的大圓球；預設只顯示伸食指時的指尖小圓球")]
+    private bool showPalmCursor = false;
     [SerializeField, Min(0f), Tooltip("張開手掌時，掌心游標的大小")]
     private float palmSize = 0.8f;
     [SerializeField, Min(0f), Tooltip("伸食指時，指尖游標的大小")]
@@ -54,11 +56,13 @@ public class HandGestureMonitor : MonoBehaviour
 
     private void UpdateCursor(HandGestureDetector.Hand hand, Transform cursor)
     {
-        cursor.gameObject.SetActive(hand.IsAvailable);
-        if (!hand.IsAvailable)
+        bool isPointing = hand.Gesture == HandGesture.Point;
+        // 掌心的大圓球不顯示，只在伸食指（書寫）時顯示指尖小圓球
+        bool show = hand.IsAvailable && (isPointing || showPalmCursor);
+        cursor.gameObject.SetActive(show);
+        if (!show)
             return;
 
-        bool isPointing = hand.Gesture == HandGesture.Point;
         cursor.position = isPointing ? hand.FingertipPosition : hand.PalmPosition;
 
         float size = isPointing ? fingertipSize : hand.Gesture == HandGesture.OpenPalm ? palmSize : idleSize;
